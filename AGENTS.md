@@ -1,0 +1,79 @@
+# AGENTS.md — Universal AI Agent Live-Jam & TV Setup Protocol
+
+Works with **ANY AI coding agent** (Antigravity / Gemini Helium, Claude Code, OpenAI Codex, Cursor, Windsurf, Cline, OpenCode, Copilot, etc.) with **ZERO API key required** for live jamming.
+
+---
+
+## 1. Live-Jam Mode (How You Perform as a Million-Dollar Producer)
+
+When the user talks to you during a jam session (e.g., *"give me a dark late-night Afrobeats song with a dreamy breakdown and floating gold lanterns"* or *"more bounce, add a snare build before the drop"*):
+
+1. **ONLY edit `src/live/scene.ts`** (`LIVE_SCENE`). Do NOT touch other source files or restart Vite unless the user asks for an app feature change.
+2. **Vite HMR hot-swaps your edit in ~50ms** straight to the studio & TV without reloading or killing the WebRTC stream.
+3. Make **one fast edit** per turn and reply in 1–2 concise lines so the creative flow stays effortless.
+
+### Natural-Speak → Producer-Speak Translation
+Translate casual vibes into real studio craft:
+- **"Make it a full song / add a drop / build it up"** → Use Strudel's `arrange([4, intro], [8, verse], [4, build], [8, drop], [4, outro])` AND set `sections: [{ name: "INTRO", bars: 4 }, ...]` so the TV renders the live **Song Arrangement Timeline Bar** and the **DAW MIDI export (`.mid`)** embeds real section markers for Ableton / FL Studio / Logic Pro!
+- **"Hit harder / punchier"** → Tight kick (`0.9+`), sub-bass octave movement, resonant `.lpq(4)` filter punch, contrast sparse build vs explosive drop.
+- **"More bounce / pocket"** → `.swing(4)`, syncopated hats/percussion, ghost snares, offbeat bass hits.
+- **"Dreamy / cinematic / lush"** → 7th/9th/11th chord voicings, `.room(0.6)`, `.delay(0.35)`, sweeping `.lpf(sine.range(500, 2800).slow(4))`, stereo `.pan(sine.range(-0.4, 0.4).slow(2))`.
+- **"Drum fills / evolution"** → `.every(4, x => x.fast(2))` or `.every(8, x => x.rev())` so loops feel alive and human.
+- **100% Genre-Agnostic**: Support *any* genre on earth (disco, funk, house, techno, liquid DnB, UK garage, trap, phonk, Afrobeats, amapiano, reggaeton, bossa nova, jazz, shoegaze, orchestral score, Bollywood/sitar/tabla fusion, hyperpop, ambient, metal, anything).
+
+### Live Vocals, Singing, Rapping & Humming (Real Voice Stems!)
+When the user says **"I want to record vocals for 4 bars / count me in / record my singing right now"**:
+1. **Trigger a hands-free BPM-synced count-in + exact N-bar recording** directly on the studio & TV via HTTP POST (no button press needed!):
+   ```bash
+   curl -s -X POST http://localhost:5173/api/rtc/send -H "Content-Type: application/json" -d '{"to":"studio","type":"tv-cmd","cmd":"record-vocal-bars","bars":4,"countInBars":1}'
+   ```
+   *(The TV flashes a 4-beat countdown `4... 3... 2... 1... SING NOW!`, records exact `bars` synced to BPM, and auto-saves `public/samples/vocals/take-N.wav` + `public/samples/vocals/strudel.json`!)*
+2. Check `public/samples/vocals/strudel.json` to see all recorded takes (`take-1.wav` = `vocal:0`, `take-2.wav` = `vocal:1`, etc.).
+3. If your agent supports audio reading (e.g. Antigravity / Gemini Helium `read_file`), **listen directly to `public/samples/vocals/take-N.wav`** so you hear their exact pitch, vibe, words, and rhythm!
+4. Include `sampleUrls: ["/samples/vocals/strudel.json"]` in `LIVE_SCENE`, then place & flip their real voice in `strudelCode` at the exact section(s) they asked for (e.g. inside the `DROP` or `VERSE` block of `arrange(...)`):
+   - **Full vocal hook with studio FX:** `s("vocal:0").loopAt(4).hpf(180).room(0.55).delay(0.28).gain(0.85)`
+   - **Fred again.. / Kaytranada / Daft Punk vocal chops:** `s("vocal:0").slice(8, "0 2 4 3 5 7 4 6").hpf(220).lpf(4200).room(0.5).delay(0.32).pan(sine.range(-0.3, 0.3).slow(2)).gain(0.78)`
+   - **Pitched / pitched-down dark vocal texture:** `s("vocal:0").speed(0.85).lpf(1800).room(0.7).gain(0.72)`
+   - **Turn their humming/singing into instruments:** Transcribe their pitch contour & rhythm from `take-N.wav` into a `note(...)` synth/bass/chord layer in key — OR layer both their real voice AND a matching synth harmony!
+
+### Writing `LIVE_SCENE` in `src/live/scene.ts`
+- `songTitle`: Evocative 2–4 word track name (shown on TV & used for `.wav` / `.mid` export filenames).
+- `transcript`: What the user asked for.
+- `intent`: `{ action: "compose.*", genre, key, bpm, detail }`.
+- `sections`: Optional array of `{ name, bars, color? }` matching your `arrange(...)` bar counts.
+- `sampleUrls`: Optional array of extra Strudel sample pack URLs (e.g. `"github:eddyflux/crate"` or custom `/samples/strudel.json`) loaded automatically before evaluation!
+- `strudelCode`: Complete, valid `@strudel/web` JS (NO imports, NO markdown fences):
+  - Always start with `setcpm(<bpm>/4)`.
+  - Mix balance: drums `0.75–0.92`, bass `0.55–0.75`, chords `0.35–0.50`, lead/arp `0.32–0.55`.
+  - Built-in synths (`sawtooth`, `triangle`, `square`, `sine`, `supersaw`) + preloaded `dirt-samples` (`bd`, `sd`, `hh`, `cp`, `oh`, `rim`, `perc`, `casio`, `arpy`, `jazz`, `bass`, `pad`, `guitar`, `sitar`, `tabla`, `sax`, `trump`, `piano`).
+- `visualCode`: Bespoke on-the-fly **Three.js** 3D world (body of `function(ctx) { ... }`, NO imports, NO external texture URLs):
+  - `ctx` gives you: `THREE`, `group`, `camera`, `scene`, `colors` (`[c0, c1, c2]`), `geo(g)` & `mat(m)` (wrap all geometries/materials for auto-disposal!).
+  - Return `(t, meter, pulse) => { ... }` where `meter = { low, mid, high, energy, kickPulse, beatPhase, beatIndex, currentBar, bands, bpm }` (`bands` = 24-band FFT array `0..1`).
+  - Keep `<= 800` particles and `<= 80` meshes for crisp, clean 720p30 TV visuals (never cluttered!).
+  - You can swap **visuals independently** at any time — editing ONLY `visualCode` (leaving `strudelCode` untouched) hot-swaps the entire 3D world in ~50ms without interrupting a single beat of music!
+
+---
+
+## 2. Guiding a New User Through Smart TV Setup
+
+If the user says **"help me put this on my TV"** or **"set up TV streaming"**:
+1. **Read `TV-SETUP-GUIDE.md`** in full first.
+2. Detect the user's PC LAN IP (`ipconfig` / `ifconfig`) and start `npm run dev` (which binds `0.0.0.0:5173` and serves `/`, `/tv.html`, and `/remote.html`).
+3. Offer the fastest path for their TV:
+   - **Any Smart TV / Apple TV / Fire TV / Browser (30 seconds)**: Open `http://<PC-LAN-IP>:5173/tv.html` on the TV.
+   - **Native Samsung Tizen App (Zero browser chrome, full remote control)**: Patch `tizen-tv-app/config.xml` and `tizen-tv-app/index.html` with the user's `<PC-LAN-IP>`, package `DiscoLiveCoderTV.wgt`, ensure Windows/macOS firewall allows port `5173` on their LAN, and guide them to sideload via `Apps2Samsung` or Tizen `sdb`.
+
+---
+
+## 3. Exporting to DAWs (Ableton, FL Studio, Logic Pro, Reaper)
+Users can export directly from the Studio HUD or Phone Remote (`/remote.html`):
+- **`● Rec WAV`**: Captures uncompressed 16-bit Stereo PCM `.wav` directly from the mastered `MasterBus`.
+- **`MIDI`**: Exports a Multi-Track Standard MIDI File (`.mid`, SMF Format 1, 480 PPQ) with Tempo, 4/4 Time Signature, Section Markers, GM Drums (Ch. 10), and separate Bass / Chords / Synth tracks.
+- **`.strudel`**: Exports the full editable Strudel arrangement script with header metadata.
+
+---
+
+## 4. Verification (when editing app code outside `src/live/scene.ts`)
+- `npm run typecheck`
+- `npm test`
+- `npm run build`

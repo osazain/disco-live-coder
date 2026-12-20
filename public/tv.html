@@ -1,0 +1,707 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=1920, height=1080, initial-scale=1.0" />
+    <title>Disco Live Coder TV</title>
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><circle cx='32' cy='32' r='28' fill='%23ff3b9a'/></svg>" />
+    <style>
+      /* 100% Tizen 5.5 (Chromium 76) compatible CSS — no `inset` or flex `gap` */
+      * { box-sizing: border-box; margin: 0; padding: 0; }
+      html, body {
+        width: 1920px;
+        height: 1080px;
+        overflow: hidden;
+        background: #06040b;
+        color: #f8f5ff;
+        font-family: Consolas, "Courier New", monospace;
+        position: relative;
+      }
+      #tv-video {
+        position: fixed;
+        top: 0;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
+        background: #06040b;
+        -webkit-transform: translateZ(0);
+        transform: translateZ(0);
+      }
+
+      #loader {
+        position: fixed;
+        top: 0;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        width: 100%;
+        height: 100%;
+        display: -webkit-flex;
+        display: flex;
+        -webkit-flex-direction: column;
+        flex-direction: column;
+        -webkit-align-items: center;
+        align-items: center;
+        -webkit-justify-content: center;
+        justify-content: center;
+        background:
+          radial-gradient(circle at 50% 42%, rgba(255, 59, 154, 0.28), transparent 52%),
+          radial-gradient(circle at 28% 72%, rgba(106, 61, 255, 0.28), transparent 50%),
+          radial-gradient(circle at 75% 65%, rgba(255, 184, 77, 0.2), transparent 46%),
+          #06040b;
+        transition: opacity 0.6s ease;
+        z-index: 20;
+      }
+      #loader.hidden {
+        opacity: 0;
+        pointer-events: none;
+      }
+
+      .orb-stage {
+        position: relative;
+        width: 240px;
+        height: 240px;
+        margin-bottom: 44px;
+      }
+      .ring {
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        border-radius: 50%;
+        border: 3px solid rgba(255, 59, 154, 0.65);
+        box-shadow: 0 0 32px rgba(255, 59, 154, 0.4);
+        animation: spinSlow 9s linear infinite;
+      }
+      .ring.r2 {
+        top: -22px;
+        left: -22px;
+        right: -22px;
+        bottom: -22px;
+        border-color: rgba(255, 184, 77, 0.5);
+        border-style: dashed;
+        animation: spinReverse 14s linear infinite;
+      }
+      .ring.r3 {
+        top: -46px;
+        left: -46px;
+        right: -46px;
+        bottom: -46px;
+        border-color: rgba(106, 61, 255, 0.4);
+        animation: pulseRing 3.2s ease-in-out infinite;
+      }
+      .disco-core {
+        position: absolute;
+        top: 52px;
+        left: 52px;
+        width: 136px;
+        height: 136px;
+        border-radius: 50%;
+        background: radial-gradient(circle at 34% 30%, #ffffff 0%, #ffd166 26%, #ff3b9a 62%, #4c1d95 100%);
+        box-shadow:
+          0 0 60px rgba(255, 59, 154, 0.7),
+          0 0 110px rgba(106, 61, 255, 0.5),
+          inset -14px -14px 28px rgba(10, 4, 24, 0.55);
+        animation: floatCore 3.6s ease-in-out infinite;
+      }
+
+      @keyframes spinSlow {
+        from { transform: rotate(0deg); }
+        to { transform: rotate(360deg); }
+      }
+      @keyframes spinReverse {
+        from { transform: rotate(360deg); }
+        to { transform: rotate(0deg); }
+      }
+      @keyframes pulseRing {
+        0%, 100% { transform: scale(0.96); opacity: 0.35; }
+        50% { transform: scale(1.06); opacity: 0.85; }
+      }
+      @keyframes floatCore {
+        0%, 100% { transform: translateY(0px) scale(1); }
+        50% { transform: translateY(-10px) scale(1.05); }
+      }
+
+      .brand {
+        text-align: center;
+        margin-bottom: 36px;
+      }
+      .brand-kicker {
+        font-size: 18px;
+        letter-spacing: 6px;
+        color: #ffb84d;
+        text-transform: uppercase;
+        margin-bottom: 10px;
+      }
+      .brand-title {
+        font-size: 62px;
+        font-weight: 700;
+        letter-spacing: 5px;
+        color: #ff6bb5;
+        text-shadow: 0 0 36px rgba(255, 59, 154, 0.55);
+      }
+
+      .progress-wrap {
+        width: 780px;
+        margin-bottom: 24px;
+      }
+      .progress-track {
+        width: 100%;
+        height: 16px;
+        border-radius: 999px;
+        background: rgba(255, 255, 255, 0.12);
+        border: 1px solid rgba(255, 255, 255, 0.2);
+        overflow: hidden;
+        margin-bottom: 14px;
+      }
+      .progress-fill {
+        height: 100%;
+        width: 12%;
+        border-radius: 999px;
+        background: linear-gradient(90deg, #6a3dff, #ff3b9a, #ffb84d);
+        box-shadow: 0 0 24px rgba(255, 59, 154, 0.75);
+        transition: width 0.4s ease-out;
+      }
+      .progress-meta {
+        display: -webkit-flex;
+        display: flex;
+        -webkit-justify-content: space-between;
+        justify-content: space-between;
+        -webkit-align-items: center;
+        align-items: center;
+        font-size: 22px;
+        color: rgba(248, 245, 255, 0.9);
+      }
+      .progress-pct {
+        color: #34d399;
+        font-weight: 700;
+      }
+
+      .host-chip {
+        font-size: 18px;
+        color: rgba(248, 245, 255, 0.55);
+      }
+
+      #stats-badge {
+        position: fixed;
+        right: 28px;
+        bottom: 24px;
+        padding: 10px 16px;
+        border-radius: 10px;
+        background: rgba(8, 6, 18, 0.78);
+        border: 1px solid rgba(255, 255, 255, 0.18);
+        font-size: 16px;
+        color: #34d399;
+        z-index: 25;
+        display: none;
+      }
+      #stats-badge.visible { display: block; }
+
+      #audio-pill {
+        position: fixed;
+        top: 28px;
+        right: 32px;
+        padding: 12px 22px;
+        border-radius: 999px;
+        font-size: 20px;
+        font-weight: 700;
+        letter-spacing: 1px;
+        z-index: 30;
+        transition: opacity 0.45s ease;
+        background: rgba(80, 42, 10, 0.88);
+        border: 2px solid #fbbf24;
+        color: #fde68a;
+        display: none;
+      }
+      #audio-pill.unmuted {
+        background: rgba(14, 58, 42, 0.88);
+        border-color: #34d399;
+        color: #a7f3d0;
+      }
+      #audio-pill.visible { display: block; opacity: 1; }
+      #audio-pill.fade { opacity: 0; }
+
+      #remote-help {
+        position: fixed;
+        left: 50%;
+        bottom: 28px;
+        -webkit-transform: translateX(-50%);
+        transform: translateX(-50%);
+        padding: 14px 28px;
+        border-radius: 999px;
+        background: rgba(8, 6, 18, 0.88);
+        border: 1px solid rgba(255, 255, 255, 0.24);
+        font-size: 18px;
+        color: #f8f5ff;
+        white-space: nowrap;
+        z-index: 28;
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity 0.35s ease;
+      }
+      #remote-help.visible { opacity: 1; }
+    </style>
+  </head>
+  <body>
+    <video id="tv-video" autoplay playsinline></video>
+
+    <div id="loader">
+      <div class="orb-stage">
+        <div class="ring r3"></div>
+        <div class="ring r2"></div>
+        <div class="ring"></div>
+        <div class="disco-core"></div>
+      </div>
+      <div class="brand">
+        <div class="brand-kicker">GPU 3D Stage · AI Live-Coding Studio</div>
+        <div class="brand-title">DISCO LIVE CODER</div>
+      </div>
+      <div class="progress-wrap">
+        <div class="progress-track">
+          <div class="progress-fill" id="progress-fill"></div>
+        </div>
+        <div class="progress-meta">
+          <span id="status-text">Linking to Studio Host on Local Network...</span>
+          <span class="progress-pct" id="progress-pct">12%</span>
+        </div>
+      </div>
+      <div class="host-chip" id="host-pill">http://YOUR_PC_LAN_IP:5173</div>
+    </div>
+
+    <div id="audio-pill">MUTED — Press ENTER / OK</div>
+    <div id="remote-help">LEFT/RIGHT: Overlay · UP/DOWN: Volume · PLAY: Hush · 1-8: Vibes · 9: Undo · 0: Stats · RETURN: Exit</div>
+    <div id="stats-badge">FPS: -- · Opus: -- KB</div>
+
+    <script>
+      (function () {
+        var STUDIO_ORIGIN =
+          window.location.protocol === "http:" || window.location.protocol === "https:"
+            ? window.location.origin
+            : "http://YOUR_PC_LAN_IP:5173";
+
+        var videoEl = document.getElementById("tv-video");
+        var loaderEl = document.getElementById("loader");
+        var statusEl = document.getElementById("status-text");
+        var fillEl = document.getElementById("progress-fill");
+        var pctEl = document.getElementById("progress-pct");
+        var hostPillEl = document.getElementById("host-pill");
+        var statsEl = document.getElementById("stats-badge");
+        var audioPillEl = document.getElementById("audio-pill");
+        var remoteHelpEl = document.getElementById("remote-help");
+        var audioPillHideTimer = null;
+        var helpHideTimer = null;
+        var currentVol = 1.0;
+        hostPillEl.textContent = STUDIO_ORIGIN + "  ·  LEFT/RIGHT: Overlay  ·  1-8: Vibes  ·  0: Stats  ·  RETURN: Exit";
+
+        // Register Tizen hardware remote keys (media, color, numbers)
+        try {
+          if (window.tizen && window.tizen.tvinputdevice) {
+            [
+              "MediaPlay", "MediaPause", "MediaPlayPause",
+              "ColorF0Red", "ColorF1Green", "ColorF2Yellow", "ColorF3Blue",
+              "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "Info"
+            ].forEach(function (k) {
+              try { window.tizen.tvinputdevice.registerKey(k); } catch (e) {}
+            });
+          }
+        } catch (e) {}
+
+        function showRemoteHelp() {
+          if (helpHideTimer) clearTimeout(helpHideTimer);
+          remoteHelpEl.classList.add("visible");
+          helpHideTimer = setTimeout(function () {
+            remoteHelpEl.classList.remove("visible");
+          }, 4200);
+        }
+
+        function sendStudioCmd(cmd, value) {
+          postSignal({ type: "tv-cmd", cmd: cmd, value: value });
+        }
+
+        function updateAudioIndicator() {
+          if (audioPillHideTimer) {
+            clearTimeout(audioPillHideTimer);
+            audioPillHideTimer = null;
+          }
+          audioPillEl.classList.add("visible");
+          audioPillEl.classList.remove("fade");
+          if (videoEl.muted) {
+            audioPillEl.classList.remove("unmuted");
+            audioPillEl.textContent = "AUDIO MUTED — Press ENTER / OK";
+          } else {
+            audioPillEl.classList.add("unmuted");
+            audioPillEl.textContent = "AUDIO LIVE (Stereo Opus)";
+            audioPillHideTimer = setTimeout(function () {
+              audioPillEl.classList.add("fade");
+            }, 3500);
+          }
+        }
+
+        // Warm ambient Dm9 loading pad synthesized cleanly right on the TV
+        var padCtx = null;
+        var padMaster = null;
+        var padNodes = [];
+
+        function startAmbientPad() {
+          if (padCtx) return;
+          try {
+            var AC = window.AudioContext || window.webkitAudioContext;
+            if (!AC) return;
+            padCtx = new AC();
+            var filter = padCtx.createBiquadFilter();
+            filter.type = "lowpass";
+            filter.frequency.value = 680;
+            filter.Q.value = 2.2;
+
+            padMaster = padCtx.createGain();
+            padMaster.gain.setValueAtTime(0.0001, padCtx.currentTime);
+            padMaster.gain.exponentialRampToValueAtTime(0.11, padCtx.currentTime + 1.8);
+
+            filter.connect(padMaster);
+            padMaster.connect(padCtx.destination);
+
+            var lfo = padCtx.createOscillator();
+            var lfoGain = padCtx.createGain();
+            lfo.frequency.value = 0.14;
+            lfoGain.gain.value = 280;
+            lfo.connect(lfoGain);
+            lfoGain.connect(filter.frequency);
+            lfo.start();
+            padNodes.push(lfo);
+
+            var notes = [146.83, 220.0, 261.63, 329.63, 349.23];
+            notes.forEach(function (freq, idx) {
+              var osc = padCtx.createOscillator();
+              osc.type = idx % 2 === 0 ? "triangle" : "sine";
+              osc.frequency.value = freq;
+              osc.detune.value = (idx - 2) * 5;
+              var g = padCtx.createGain();
+              g.gain.value = 0.2;
+              osc.connect(g);
+              g.connect(filter);
+              osc.start();
+              padNodes.push(osc);
+            });
+          } catch (e) {}
+        }
+
+        function fadeOutAmbientPad() {
+          if (!padCtx || !padMaster) return;
+          try {
+            var now = padCtx.currentTime;
+            padMaster.gain.cancelScheduledValues(now);
+            padMaster.gain.setValueAtTime(Math.max(0.0001, padMaster.gain.value), now);
+            padMaster.gain.exponentialRampToValueAtTime(0.0001, now + 0.9);
+            var ctxRef = padCtx;
+            var nodesRef = padNodes.slice();
+            padCtx = null;
+            padMaster = null;
+            padNodes = [];
+            setTimeout(function () {
+              nodesRef.forEach(function (n) {
+                try { n.stop(); } catch (e) {}
+              });
+              try { ctxRef.close(); } catch (e) {}
+            }, 1000);
+          } catch (e) {}
+        }
+
+        function setProgress(pct, msg) {
+          var clamped = Math.min(100, Math.max(5, Math.round(pct)));
+          fillEl.style.width = clamped + "%";
+          pctEl.textContent = clamped + "%";
+          if (msg) statusEl.textContent = msg;
+        }
+
+        function revealVideoWhenReady() {
+          if (videoEl.videoWidth > 0 && videoEl.readyState >= 2) {
+            setProgress(100, "Dropping In — Live from Studio Host!");
+            fadeOutAmbientPad();
+            setTimeout(function () {
+              loaderEl.classList.add("hidden");
+            }, 250);
+          }
+        }
+
+        videoEl.addEventListener("loadeddata", revealVideoWhenReady);
+        videoEl.addEventListener("playing", revealVideoWhenReady);
+        videoEl.addEventListener("resize", revealVideoWhenReady);
+
+        var pc = null;
+        var sse = null;
+        var remoteStream = null;
+        var pendingStudioIce = [];
+        var reconnectTimer = null;
+        var watchdogTimer = null;
+        var lastDecodedFrames = -1;
+        var stallTicks = 0;
+
+        function postSignal(payload) {
+          return fetch(STUDIO_ORIGIN + "/api/rtc/send", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(Object.assign({ to: "studio" }, payload)),
+          }).catch(function () {});
+        }
+
+        function waitForIceGathering(peer) {
+          if (peer.iceGatheringState === "complete") return Promise.resolve();
+          return new Promise(function (resolve) {
+            var timeout = setTimeout(done, 4000);
+            function done() {
+              clearTimeout(timeout);
+              peer.removeEventListener("icegatheringstatechange", check);
+              resolve();
+            }
+            function check() {
+              if (peer.iceGatheringState === "complete") done();
+            }
+            peer.addEventListener("icegatheringstatechange", check);
+          });
+        }
+
+        function scheduleReconnect(peer, delay, reason) {
+          if (reconnectTimer) clearTimeout(reconnectTimer);
+          reconnectTimer = setTimeout(function () {
+            reconnectTimer = null;
+            if (peer && peer !== pc) return;
+            loaderEl.classList.remove("hidden");
+            startAmbientPad();
+            setProgress(38, reason || "Reconnecting to Studio Host...");
+            postSignal({ type: "tv-ready" });
+          }, delay);
+        }
+
+        function startWatchdog(peer) {
+          if (watchdogTimer) clearInterval(watchdogTimer);
+          lastDecodedFrames = -1;
+          stallTicks = 0;
+          watchdogTimer = setInterval(function () {
+            if (peer !== pc || peer.connectionState !== "connected") return;
+            if (typeof peer.getStats !== "function") return;
+            peer.getStats().then(function (stats) {
+              var decoded = 0;
+              var fps = 0;
+              var audioBytes = 0;
+              stats.forEach(function (r) {
+                if (r.type === "inbound-rtp" && r.kind === "video") {
+                  decoded = r.framesDecoded || 0;
+                  fps = Math.round(r.framesPerSecond || 0);
+                }
+                if (r.type === "inbound-rtp" && r.kind === "audio") {
+                  audioBytes = r.bytesReceived || 0;
+                }
+              });
+
+              statsEl.textContent =
+                "TV Decode: " +
+                (videoEl.videoWidth || 1280) + "x" + (videoEl.videoHeight || 720) +
+                " @ " + fps + "fps (" + decoded + "f) · Opus: " +
+                Math.round(audioBytes / 1024) + " KB · " +
+                (videoEl.muted ? "MUTED" : "LIVE");
+
+              if (decoded > 0) revealVideoWhenReady();
+
+              if (lastDecodedFrames >= 0 && decoded === lastDecodedFrames) {
+                stallTicks += 1;
+                if (stallTicks >= 6) {
+                  stallTicks = 0;
+                  postSignal({ type: "tv-ready" });
+                }
+              } else {
+                stallTicks = 0;
+              }
+              lastDecodedFrames = decoded;
+            }).catch(function () {});
+          }, 2500);
+        }
+
+        function setupPeer() {
+          if (reconnectTimer) clearTimeout(reconnectTimer);
+          if (watchdogTimer) clearInterval(watchdogTimer);
+          reconnectTimer = null;
+          watchdogTimer = null;
+          if (pc) {
+            pc.close();
+            pc = null;
+          }
+
+          pc = new RTCPeerConnection({ iceServers: [] });
+          var peer = pc;
+          remoteStream = new MediaStream();
+          videoEl.srcObject = remoteStream;
+          var stream = remoteStream;
+
+          peer.ontrack = function (ev) {
+            if (peer !== pc) return;
+            stream.addTrack(ev.track);
+            // Re-bind srcObject when audio track arrives so Chromium 76/Tizen always routes Opus to speakers
+            if (ev.track.kind === "audio") {
+              videoEl.srcObject = stream;
+            }
+            videoEl.muted = false;
+            videoEl.volume = 1.0;
+            videoEl.play().then(function () {
+              updateAudioIndicator();
+            }).catch(function () {
+              videoEl.muted = true;
+              updateAudioIndicator();
+              videoEl.play().catch(function () {});
+            });
+            setProgress(95, "Waiting for first decoded frame...");
+          };
+
+          peer.onicecandidate = function (ev) {
+            if (ev.candidate) {
+              postSignal({ type: "ice", candidate: ev.candidate });
+            }
+          };
+
+          peer.onconnectionstatechange = function () {
+            if (peer !== pc) return;
+            if (peer.connectionState === "connected") {
+              if (reconnectTimer) clearTimeout(reconnectTimer);
+              reconnectTimer = null;
+              startWatchdog(peer);
+            } else if (peer.connectionState === "failed") {
+              scheduleReconnect(peer, 1200, "Stream reset — relocking RTX 5070...");
+            } else if (peer.connectionState === "disconnected") {
+              scheduleReconnect(peer, 5000, "Wi-Fi hiccup — recovering stream...");
+            }
+          };
+        }
+
+        function connectSignaling() {
+          if (sse) sse.close();
+          startAmbientPad();
+          setProgress(15, "Connecting to Studio Host on LAN...");
+          sse = new EventSource(STUDIO_ORIGIN + "/api/rtc/events?role=tv");
+
+          sse.onopen = function () {
+            setProgress(28, "Linked to Host — waking GPU Studio...");
+            postSignal({ type: "tv-ready" });
+          };
+
+          sse.onmessage = function (ev) {
+            try {
+              var msg = JSON.parse(ev.data);
+              if (msg.type === "progress") {
+                setProgress(msg.percent || 50, msg.message || "Booting Studio...");
+              } else if (msg.type === "peer-joined" && msg.role === "studio") {
+                setProgress(55, "Studio online — starting 720p30 HD beam...");
+                postSignal({ type: "tv-ready" });
+              } else if (msg.type === "offer" && msg.sdp) {
+                setProgress(82, "Locking 720p30 H.264 + Stereo Opus Audio...");
+                setupPeer();
+                var peer = pc;
+                peer.setRemoteDescription(new RTCSessionDescription(msg.sdp))
+                  .then(function () {
+                    var candidates = pendingStudioIce.splice(0);
+                    candidates.forEach(function (c) {
+                      peer.addIceCandidate(new RTCIceCandidate(c)).catch(function () {});
+                    });
+                    return peer.createAnswer();
+                  })
+                  .then(function (answer) {
+                    return peer.setLocalDescription(answer).then(function () {
+                      return waitForIceGathering(peer).then(function () {
+                        if (peer === pc) return postSignal({ type: "answer", sdp: peer.localDescription });
+                      });
+                    });
+                  })
+                  .catch(function (err) {
+                    if (peer === pc) setProgress(40, "Handshake retry: " + (err && err.message ? err.message : err));
+                  });
+              } else if (msg.type === "ice" && msg.candidate) {
+                if (pc && pc.remoteDescription) {
+                  pc.addIceCandidate(new RTCIceCandidate(msg.candidate)).catch(function () {});
+                } else {
+                  pendingStudioIce.push(msg.candidate);
+                }
+              }
+            } catch (e) {}
+          };
+
+          sse.onerror = function () {
+            loaderEl.classList.remove("hidden");
+            startAmbientPad();
+            setProgress(12, "Waiting for Studio Host (" + STUDIO_ORIGIN + ")...");
+          };
+        }
+
+        var VIBE_KEYS = {
+          49: "disco",
+          50: "liquid dnb",
+          51: "phonk",
+          52: "afrobeats",
+          53: "deep house",
+          54: "synthwave",
+          55: "ambient"
+        };
+
+        window.addEventListener("keydown", function (e) {
+          var code = e.keyCode;
+          if (code === 13) {
+            // Enter / OK -> ALWAYS hard-unlock Tizen audio hardware + show remote cheatsheet
+            if (padCtx && padCtx.state === "suspended") padCtx.resume();
+            var wasMuted = videoEl.muted;
+            videoEl.muted = false;
+            videoEl.volume = 1.0;
+            videoEl.play().catch(function () {});
+            updateAudioIndicator();
+            if (!wasMuted) showRemoteHelp();
+            if (!pc || pc.connectionState !== "connected") postSignal({ type: "tv-ready" });
+          } else if (code === 37 || code === 39 || code === 404) {
+            // Left / Right / Green -> Cycle TV Overlay Mode (JSON / CODE / CINEMA)
+            sendStudioCmd("cycle-overlay");
+          } else if (code === 38) {
+            // Up -> Volume +10%
+            currentVol = Math.min(1.0, Math.round((currentVol + 0.1) * 10) / 10);
+            videoEl.muted = false;
+            sendStudioCmd("volume", currentVol);
+          } else if (code === 40) {
+            // Down -> Volume -10%
+            currentVol = Math.max(0.1, Math.round((currentVol - 0.1) * 10) / 10);
+            sendStudioCmd("volume", currentVol);
+          } else if (code === 32 || code === 415 || code === 19 || code === 10252 || code === 403) {
+            // Space / Play / Pause / PlayPause / Red -> Toggle Play / Hush
+            if (videoEl.muted) {
+              videoEl.muted = false;
+              videoEl.play().catch(function () {});
+              updateAudioIndicator();
+            } else {
+              sendStudioCmd("toggle-play");
+            }
+          } else if (code === 405) {
+            // Yellow -> Save Favorite
+            sendStudioCmd("save-favorite");
+          } else if (code === 57 || code === 406) {
+            // 9 / Blue -> Undo Groove
+            sendStudioCmd("undo");
+          } else if (code === 56) {
+            // 8 -> Reload Helium LIVE_SCENE
+            sendStudioCmd("reload-live-scene");
+          } else if (VIBE_KEYS[code]) {
+            // 1-7 -> Instant Vibes
+            sendStudioCmd("vibe", VIBE_KEYS[code]);
+          } else if (code === 48 || code === 457) {
+            // 0 / Info -> Toggle Live Diagnostics
+            statsEl.classList.toggle("visible");
+          } else if (code === 10009) {
+            // Return -> Exit TV App cleanly
+            fadeOutAmbientPad();
+            if (window.tizen && window.tizen.application) {
+              window.tizen.application.getCurrentApplication().exit();
+            }
+          }
+        });
+
+        connectSignaling();
+      })();
+    </script>
+  </body>
+</html>

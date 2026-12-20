@@ -1,0 +1,48 @@
+{
+  "name": "disco-live-coder",
+  "version": "1.1.1",
+  "description": "Talk to any AI coding agent from your couch to live-code full songs (Strudel), record/chop vocals, generate procedural 3D Three.js worlds, stream natively to your Smart TV over WebRTC, and export multi-track MIDI & WAV to Ableton/FL Studio/Logic.",
+  "license": "MIT",
+  "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/osazain/disco-live-coder.git"
+  },
+  "keywords": [
+    "strudel",
+    "threejs",
+    "live-coding",
+    "ai-music",
+    "webrtc",
+    "samsung-tv",
+    "tizen",
+    "midi-export",
+    "audio-reactive",
+    "creative-coding",
+    "voice-ai",
+    "daw",
+    "gemini",
+    "claude-code",
+    "cursor",
+    "music-production"
+  ],
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "tv:pack": "node scripts/pack-tv.mjs"
+  },
+  "dependencies": {
+    "@google/genai": "^1.0.0",
+    "@strudel/web": "^1.2.6",
+    "three": "^0.175.0"
+  },
+  "devDependencies": {
+    "@types/three": "^0.175.0",
+    "typescript": "^5.8.2",
+    "vite": "^6.2.0",
+    "vitest": "^3.1.1"
+  }
+}

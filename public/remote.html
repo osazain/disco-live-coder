@@ -1,0 +1,388 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="theme-color" content="#06040b" />
+    <title>Disco Live Coder — Couch Remote</title>
+    <style>
+      * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+      body {
+        min-height: 100dvh;
+        background:
+          radial-gradient(circle at 20% 0%, rgba(255, 59, 154, 0.22), transparent 48%),
+          radial-gradient(circle at 85% 95%, rgba(106, 61, 255, 0.24), transparent 52%),
+          #06040b;
+        color: #f8f5ff;
+        font-family: ui-monospace, "SF Mono", "JetBrains Mono", Consolas, monospace;
+        padding: 16px 14px 28px;
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+        max-width: 520px;
+        margin: 0 auto;
+      }
+      .card {
+        background: rgba(14, 10, 28, 0.78);
+        border: 1px solid rgba(255, 255, 255, 0.14);
+        border-radius: 16px;
+        padding: 14px;
+        backdrop-filter: blur(14px);
+      }
+      .header-row {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 8px;
+      }
+      .kicker {
+        font-size: 11px;
+        letter-spacing: 0.16em;
+        text-transform: uppercase;
+        color: #f472b6;
+        font-weight: 700;
+      }
+      .pill {
+        font-size: 11px;
+        padding: 4px 9px;
+        border-radius: 999px;
+        background: rgba(255, 255, 255, 0.08);
+        border: 1px solid rgba(255, 255, 255, 0.15);
+        color: #cbd5e1;
+      }
+      .pill.live {
+        background: rgba(16, 58, 42, 0.8);
+        border-color: #34d399;
+        color: #a7f3d0;
+      }
+      .now-title {
+        font-size: 22px;
+        font-weight: 700;
+        color: #fff;
+        margin-bottom: 4px;
+        text-transform: uppercase;
+      }
+      .now-meta {
+        font-size: 13px;
+        color: rgba(248, 245, 255, 0.75);
+        margin-bottom: 6px;
+      }
+      .now-stats {
+        font-size: 11px;
+        color: #34d399;
+      }
+      .section-label {
+        font-size: 11px;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+        color: rgba(248, 245, 255, 0.55);
+        margin-bottom: 10px;
+      }
+      .grid-4 {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 8px;
+      }
+      .grid-3 {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 8px;
+      }
+      .grid-2 {
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+        gap: 8px;
+      }
+      button {
+        appearance: none;
+        border: 1px solid rgba(255, 255, 255, 0.16);
+        background: rgba(255, 255, 255, 0.07);
+        color: #f8f5ff;
+        font-family: inherit;
+        font-size: 13px;
+        font-weight: 600;
+        padding: 12px 8px;
+        border-radius: 12px;
+        cursor: pointer;
+        transition: transform 0.1s ease, background 0.15s ease, border-color 0.15s ease;
+      }
+      button:active {
+        transform: scale(0.95);
+        background: rgba(255, 59, 154, 0.25);
+      }
+      button.primary {
+        background: linear-gradient(135deg, rgba(255, 59, 154, 0.35), rgba(106, 61, 255, 0.35));
+        border-color: #ff3b9a;
+      }
+      button.active {
+        background: rgba(0, 229, 255, 0.2);
+        border-color: #00e5ff;
+        color: #e0f2fe;
+      }
+      button.gold {
+        border-color: rgba(251, 191, 36, 0.55);
+        color: #fde68a;
+      }
+      .slider-row {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        margin-top: 10px;
+        font-size: 12px;
+        color: rgba(248, 245, 255, 0.78);
+      }
+      input[type="range"] {
+        flex: 1;
+        accent-color: #ff3b9a;
+        height: 28px;
+      }
+      .prompt-row {
+        display: flex;
+        gap: 8px;
+      }
+      input[type="text"] {
+        flex: 1;
+        background: rgba(6, 4, 14, 0.85);
+        border: 1px solid rgba(255, 255, 255, 0.18);
+        border-radius: 12px;
+        padding: 12px 12px;
+        color: #fff;
+        font-family: inherit;
+        font-size: 14px;
+        outline: none;
+      }
+      input[type="text"]:focus {
+        border-color: #ff3b9a;
+      }
+      .toast {
+        text-align: center;
+        font-size: 12px;
+        color: #a7f3d0;
+        min-height: 16px;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="card">
+      <div class="header-row">
+        <span class="kicker">Couch Phone Remote</span>
+        <span class="pill" id="conn-pill">Connecting...</span>
+      </div>
+      <div class="now-title" id="now-genre">DISCO LIVE CODER</div>
+      <div class="now-meta" id="now-meta">Waiting for studio state...</div>
+      <div class="now-stats" id="now-stats">TV Stream: --</div>
+    </div>
+
+    <div class="card">
+      <div class="section-label">Transport, History & DAW Export</div>
+      <div class="grid-4">
+        <button class="primary" id="btn-play">▶ / 🔇</button>
+        <button id="btn-undo">↩ Undo</button>
+        <button id="btn-redo">↪ Redo</button>
+        <button class="gold" id="btn-fav">★ Save</button>
+      </div>
+      <div class="grid-3" style="margin-top:8px;">
+        <button id="btn-vocal" style="border-color:#f472b6;">🎤 Rec Vocal</button>
+        <button id="btn-rec" style="border-color:#fb7185;">● Rec WAV</button>
+        <button id="btn-midi" style="border-color:#60a5fa;">🎹 MIDI</button>
+      </div>
+      <div class="slider-row">
+        <span>Vol</span>
+        <input type="range" id="vol-slider" min="0" max="100" value="100" />
+        <span id="vol-val">100%</span>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="section-label">Samsung TV Overlay Mode</div>
+      <div class="grid-3">
+        <button class="ov-btn active" data-ov="stream">JSON_STREAM</button>
+        <button class="ov-btn" data-ov="code">LIVE CODE</button>
+        <button class="ov-btn" data-ov="cinema">CINEMA 3D</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="section-label">Tempo Nudge (BPM)</div>
+      <div class="grid-4">
+        <button class="bpm-btn" data-delta="-10">-10</button>
+        <button class="bpm-btn" data-delta="-5">-5</button>
+        <button class="bpm-btn" data-delta="5">+5</button>
+        <button class="bpm-btn" data-delta="10">+10</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="section-label">Instant Vibes & Helium Scene</div>
+      <div class="grid-2">
+        <button class="primary" id="btn-helium">⚡ Helium Scene</button>
+        <button class="vibe-btn" data-vibe="disco">Disco 122</button>
+        <button class="vibe-btn" data-vibe="liquid dnb">Liquid DnB 172</button>
+        <button class="vibe-btn" data-vibe="phonk">Memphis Phonk</button>
+        <button class="vibe-btn" data-vibe="afrobeats">Afrobeats</button>
+        <button class="vibe-btn" data-vibe="deep house">Deep House</button>
+        <button class="vibe-btn" data-vibe="synthwave">Synthwave</button>
+        <button class="vibe-btn" data-vibe="ambient">Cosmic Ambient</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="section-label">Send Text Command</div>
+      <form class="prompt-row" id="prompt-form">
+        <input type="text" id="prompt-input" placeholder='e.g. "afrobeats 108 bpm"...' autocomplete="off" />
+        <button type="submit" class="primary" style="padding: 12px 16px;">Send</button>
+      </form>
+    </div>
+
+    <div class="toast" id="toast"></div>
+
+    <script>
+      (function () {
+        var connPill = document.getElementById("conn-pill");
+        var nowGenre = document.getElementById("now-genre");
+        var nowMeta = document.getElementById("now-meta");
+        var nowStats = document.getElementById("now-stats");
+        var toastEl = document.getElementById("toast");
+        var volSlider = document.getElementById("vol-slider");
+        var volVal = document.getElementById("vol-val");
+
+        function flash(msg) {
+          toastEl.textContent = msg;
+          setTimeout(function () {
+            if (toastEl.textContent === msg) toastEl.textContent = "";
+          }, 2200);
+        }
+
+        function sendCmd(cmd, value) {
+          fetch("/api/rtc/send", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ to: "studio", type: "tv-cmd", cmd: cmd, value: value }),
+          }).catch(function () {});
+        }
+
+        function updateOverlayButtons(mode) {
+          document.querySelectorAll(".ov-btn").forEach(function (btn) {
+            btn.classList.toggle("active", btn.getAttribute("data-ov") === mode);
+          });
+        }
+
+        var sse = new EventSource("/api/rtc/events?role=remote");
+        sse.onopen = function () {
+          connPill.textContent = "LINKED";
+          connPill.classList.add("live");
+        };
+        sse.onerror = function () {
+          connPill.textContent = "RECONNECTING";
+          connPill.classList.remove("live");
+        };
+        sse.onmessage = function (ev) {
+          try {
+            var msg = JSON.parse(ev.data);
+            if (msg.type === "studio-state") {
+              nowGenre.textContent =
+                (msg.songTitle || msg.genre || "Studio") + " · " + (msg.bpm || "--") + " BPM";
+              nowMeta.textContent =
+                (msg.genre || "--") +
+                " · " +
+                (msg.key || "--") +
+                (msg.activeSection ? " · " + msg.activeSection : "") +
+                " · " +
+                (msg.isPlaying ? "PLAYING" : "HUSHED");
+              nowStats.textContent =
+                (msg.tvConnected ? "TV LIVE: " : "TV STANDBY: ") + (msg.stats || "--");
+              var recBtn = document.getElementById("btn-rec");
+              if (recBtn) {
+                recBtn.textContent = msg.isRecording ? "■ Save WAV" : "● Rec WAV";
+              }
+              var vocalBtn = document.getElementById("btn-vocal");
+              if (vocalBtn && typeof msg.vocalRecording === "boolean") {
+                vocalBtn.textContent = msg.vocalRecording ? "■ Save Vocal" : "🎤 Rec Vocal";
+              }
+              if (msg.overlayMode) updateOverlayButtons(msg.overlayMode);
+            }
+          } catch (e) {}
+        };
+
+        document.getElementById("btn-play").addEventListener("click", function () {
+          sendCmd("toggle-play");
+          flash("Toggled Play / Hush");
+        });
+        document.getElementById("btn-undo").addEventListener("click", function () {
+          sendCmd("undo");
+          flash("Undid groove");
+        });
+        document.getElementById("btn-redo").addEventListener("click", function () {
+          sendCmd("redo");
+          flash("Redid groove");
+        });
+        document.getElementById("btn-fav").addEventListener("click", function () {
+          sendCmd("save-favorite");
+          flash("Saved to Favorites ★");
+        });
+        document.getElementById("btn-vocal").addEventListener("click", function () {
+          sendCmd("toggle-record-vocal");
+          flash("Toggled Vocal Stem Recorder 🎤");
+        });
+        document.getElementById("btn-rec").addEventListener("click", function () {
+          sendCmd("toggle-record-wav");
+          flash("Toggled Master WAV Recorder");
+        });
+        document.getElementById("btn-midi").addEventListener("click", function () {
+          sendCmd("export-midi");
+          flash("Exported Multi-Track DAW MIDI (.mid)!");
+        });
+        document.getElementById("btn-helium").addEventListener("click", function () {
+          sendCmd("reload-live-scene");
+          flash("Loaded Helium Live Scene ⚡");
+        });
+
+        document.querySelectorAll(".ov-btn").forEach(function (btn) {
+          btn.addEventListener("click", function () {
+            var ov = btn.getAttribute("data-ov");
+            updateOverlayButtons(ov);
+            sendCmd("set-overlay", ov);
+            flash("TV Overlay: " + ov.toUpperCase());
+          });
+        });
+
+        document.querySelectorAll(".bpm-btn").forEach(function (btn) {
+          btn.addEventListener("click", function () {
+            var d = Number(btn.getAttribute("data-delta"));
+            sendCmd("bpm-delta", d);
+            flash("BPM " + (d > 0 ? "+" + d : d));
+          });
+        });
+
+        document.querySelectorAll(".vibe-btn").forEach(function (btn) {
+          btn.addEventListener("click", function () {
+            var v = btn.getAttribute("data-vibe");
+            sendCmd("vibe", v);
+            flash("Switching to " + v + "...");
+          });
+        });
+
+        var volTimer = null;
+        volSlider.addEventListener("input", function () {
+          var v = Number(volSlider.value);
+          volVal.textContent = v + "%";
+          if (volTimer) clearTimeout(volTimer);
+          volTimer = setTimeout(function () {
+            sendCmd("volume", v / 100);
+          }, 90);
+        });
+
+        document.getElementById("prompt-form").addEventListener("submit", function (e) {
+          e.preventDefault();
+          var input = document.getElementById("prompt-input");
+          var text = (input.value || "").trim();
+          if (!text) return;
+          input.value = "";
+          sendCmd("vibe", text);
+          flash("Sent: " + text);
+        });
+      })();
+    </script>
+  </body>
+</html>
