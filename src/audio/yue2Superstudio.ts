@@ -167,3 +167,68 @@ export function buildCoverFromScorePayload(
     max_duration: maxDuration,
   };
 }
+
+export type DjTransitionType = "none" | "hpf_snare_roll" | "tape_stop" | "fakeout_drop" | "riser_cut";
+
+export interface DjFusionMovement {
+  id: string;
+  label?: string;
+  style?: string;
+  lyrics?: string;
+  wavPath?: string;
+  bars: number;
+  targetDuration?: number;
+  seed?: number;
+  entryMinSec?: number;
+  transitionIn?: DjTransitionType;
+}
+
+export interface DjFusionRecipe {
+  slug: string;
+  bpm: number;
+  key: string;
+  movements: DjFusionMovement[];
+  mashupClimax: boolean;
+  stripDownOutro: boolean;
+  autoImportToStrudel?: boolean;
+}
+
+/**
+ * Builds a validated Multi-Pass Beat-Locked DJ Fusion recipe for POST /api/yue2/fusion.
+ * Each movement is synthesized with a 100% pure genre style prompt so genres never dilute
+ * each other, then beat-locked and joined with real studio DJ transitions.
+ */
+export function buildDjFusionRecipe(opts: {
+  slug: string;
+  bpm: number;
+  key?: string;
+  movements: DjFusionMovement[];
+  mashupClimax?: boolean;
+  stripDownOutro?: boolean;
+  autoImportToStrudel?: boolean;
+}): DjFusionRecipe {
+  const bpm = Math.max(70, Math.min(200, Math.round(opts.bpm)));
+  const key = (opts.key ?? "F minor").trim() || "F minor";
+  const slug =
+    opts.slug
+      .toLowerCase()
+      .replace(/[^a-z0-9_-]+/g, "-")
+      .replace(/^-+|-+$/g, "") || "dj-fusion";
+
+  const movements = opts.movements.map((m, idx) => ({
+    ...m,
+    id: m.id || `m${idx + 1}`,
+    bars: Math.max(4, Math.round(m.bars)),
+    transitionIn: idx === 0 ? "none" : (m.transitionIn ?? "hpf_snare_roll"),
+  }));
+
+  return {
+    slug,
+    bpm,
+    key,
+    movements,
+    mashupClimax: opts.mashupClimax ?? true,
+    stripDownOutro: opts.stripDownOutro ?? true,
+    autoImportToStrudel: opts.autoImportToStrudel ?? true,
+  };
+}

@@ -647,6 +647,100 @@ function yue2BridgePlugin(): Plugin {
         });
       });
 
+      // POST /api/yue2/fusion -> Upgrade 5: Agent-Callable Multi-Pass Beat-Locked DJ Fusion Engine
+      server.middlewares.use("/api/yue2/fusion", (req: IncomingMessage, res: ServerResponse) => {
+        res.setHeader("Access-Control-Allow-Origin", "*");
+        res.setHeader("Access-Control-Allow-Headers", "Content-Type");
+        res.setHeader("Access-Control-Allow-Methods", "POST,OPTIONS");
+        if (req.method === "OPTIONS") {
+          res.writeHead(204);
+          res.end();
+          return;
+        }
+        if (req.method !== "POST") {
+          res.writeHead(405, { "Content-Type": "application/json" });
+          res.end(JSON.stringify({ ok: false, error: "Method not allowed" }));
+          return;
+        }
+        const chunks: Buffer[] = [];
+        req.on("data", (c: Buffer) => chunks.push(Buffer.isBuffer(c) ? c : Buffer.from(c)));
+        req.on("end", () => {
+          try {
+            const body = JSON.parse(Buffer.concat(chunks).toString("utf8") || "{}") as {
+              slug?: string;
+              bpm?: number;
+              key?: string;
+              movements?: unknown[];
+              mashupClimax?: boolean;
+              stripDownOutro?: boolean;
+              autoImportToStrudel?: boolean;
+              outputDir?: string;
+            };
+            if (!Array.isArray(body.movements) || body.movements.length < 2) {
+              res.writeHead(400, { "Content-Type": "application/json" });
+              res.end(JSON.stringify({ ok: false, error: "movements array with at least 2 pure-genre sections is required" }));
+              return;
+            }
+            const slug = sanitizeSlug(body.slug ?? `fusion-${Date.now()}`);
+            const outDir = body.outputDir ? resolve(body.outputDir) : resolve(getYue2SamplesDir(), "fusion", slug);
+            mkdirSync(outDir, { recursive: true });
+            const recipePath = resolve(outDir, `${slug}.recipe.json`);
+            writeFileSync(
+              recipePath,
+              JSON.stringify(
+                {
+                  slug,
+                  bpm: body.bpm ?? 128,
+                  key: body.key ?? "F minor",
+                  movements: body.movements,
+                  mashupClimax: body.mashupClimax ?? true,
+                  stripDownOutro: body.stripDownOutro ?? true,
+                  outputDir: outDir,
+                  yueServerUrl: process.env.YUE_SERVER_URL ?? "http://127.0.0.1:18087",
+                },
+                null,
+                2
+              )
+            );
+            const scriptPath = resolve(process.cwd(), "scripts", "dj-fusion.py");
+            const proc = spawnSync("python", [scriptPath, recipePath], {
+              encoding: "utf8",
+              timeout: 900_000,
+              maxBuffer: 20 * 1024 * 1024,
+            });
+            if (proc.status !== 0) {
+              res.writeHead(500, { "Content-Type": "application/json" });
+              res.end(JSON.stringify({ ok: false, error: proc.stderr || proc.stdout || "dj-fusion failed" }));
+              return;
+            }
+            const parsed = JSON.parse(proc.stdout.trim().split(/\r?\n/).pop() || "{}") as {
+              ok?: boolean;
+              wavPath?: string;
+              mp3Path?: string;
+              timeline?: unknown[];
+              durationSec?: number;
+            };
+            let strudelSample: string | undefined;
+            if (body.autoImportToStrudel !== false && parsed.wavPath && existsSync(parsed.wavPath)) {
+              const samplesDir = getYue2SamplesDir();
+              mkdirSync(samplesDir, { recursive: true });
+              const targetName = `${slug}_fusion.wav`;
+              copyFileSync(parsed.wavPath, resolve(samplesDir, targetName));
+              const manifest = readYue2Manifest();
+              if (!manifest.yue2.includes(targetName)) manifest.yue2.push(targetName);
+              writeFileSync(resolve(samplesDir, "strudel.json"), JSON.stringify(manifest, null, 2));
+              const idx = manifest.yue2.indexOf(targetName);
+              strudelSample = `yue2:${idx}`;
+            }
+            res.writeHead(200, { "Content-Type": "application/json" });
+            res.end(JSON.stringify({ ...parsed, strudelSample, recipePath }));
+          } catch (err) {
+            res.writeHead(500, { "Content-Type": "application/json" });
+            res.end(JSON.stringify({ ok: false, error: err instanceof Error ? err.message : String(err) }));
+          }
+        });
+      });
+
       // ALL /api/yue2/proxy/* -> transparent local proxy to YuE2-Studio Axum API (127.0.0.1:8791)
       server.middlewares.use("/api/yue2/proxy", (req: IncomingMessage, res: ServerResponse) => {
         res.setHeader("Access-Control-Allow-Origin", "*");

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   buildCoverFromScorePayload,
+  buildDjFusionRecipe,
   buildHybridStrudelCode,
   parseCouchConductorCommand,
   parseMixLensCritique,
@@ -54,5 +55,24 @@ describe("yue2Superstudio (Upgrades 1-4)", () => {
     const payload = buildCoverFromScorePayload("X:1\nK:Cm\nC2 E2 G2|", "tech house, 128 BPM", "[Chorus]\nTest");
     expect(payload.score).toContain("X:1");
     expect(payload.cot).toBe("full");
+  });
+
+  it("builds a validated multi-pass beat-locked DJ fusion recipe", () => {
+    const recipe = buildDjFusionRecipe({
+      slug: "Ghost In The Penthouse!",
+      bpm: 128,
+      key: "F minor",
+      movements: [
+        { id: "posty", bars: 24, style: "melodic trap-pop" },
+        { id: "tech", bars: 16, style: "peak-hour tech house", transitionIn: "hpf_snare_roll" },
+        { id: "west", bars: 16, style: "West Coast hip-hop", transitionIn: "tape_stop" },
+        { id: "dub", bars: 16, style: "filthy heavy dubstep", transitionIn: "fakeout_drop" },
+      ],
+    });
+    expect(recipe.slug).toBe("ghost-in-the-penthouse");
+    expect(recipe.movements[0]?.transitionIn).toBe("none");
+    expect(recipe.movements[3]?.transitionIn).toBe("fakeout_drop");
+    expect(recipe.mashupClimax).toBe(true);
+    expect(recipe.stripDownOutro).toBe(true);
   });
 });
