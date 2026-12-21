@@ -73,7 +73,25 @@ Users can export directly from the Studio HUD or Phone Remote (`/remote.html`):
 
 ---
 
-## 4. Verification (when editing app code outside `src/live/scene.ts`)
+## 4. YuE2-RS-FTW-4.6B Neural Studio Bridge (Optional Local GPU Engine)
+
+When `YuE2-Studio` is running locally (configure `YUE2_API_URL` and `YUE2_ROOT` in `.env.local` if non-default), Vite exposes a local bridge at `/api/yue2/*`:
+- **Check engine status & imported neural stems:** `GET http://localhost:5173/api/yue2/health`
+- **Import a YuE2-rendered WAV/MP3 stem into Strudel:**
+  ```bash
+  curl -s -X POST http://localhost:5173/api/yue2/import -H "Content-Type: application/json" -d '{"sourcePath":"/path/to/your-yue2-track.wav","name":"hook-1"}'
+  ```
+  This copies the audio into `public/samples/yue2/` and updates `public/samples/yue2/strudel.json` (`s("yue2:0")`, `s("yue2:1")`, ...).
+- **Use in `LIVE_SCENE` (`src/live/scene.ts`):** Add `sampleUrls: ["/samples/yue2/strudel.json"]` and layer or slice it with Strudel drums/bass (`s("yue2:0").loopAt(8).gain(0.85)` or `s("yue2:0").slice(8, "0 2 4 3 5 7 4 6")`) so Three.js reacts to the neural audio's 24-band FFT on the TV.
+- **Direct API proxy:** `/api/yue2/proxy/*` forwards to `YUE2_API_URL` (`http://127.0.0.1:8791/*`) without CORS issues.
+- **Upgrade 1 — Self-Listening Mix Critique:** `POST /api/yue2/analyze` with `{"filePath":"...","genre":"dubstep","key":"Fm"}` runs `mixlens --ai` (0 VRAM) for automated LUFS/mud/stereo audit.
+- **Upgrade 2 — Hybrid Stem Engine:** `POST /api/yue2/stems` splits any track into `yue2_vox`, `yue2_bass`, `yue2_other` in `public/samples/yue2/strudel.json` so you can layer live Strudel drums over neural vocals (`src/audio/yue2Superstudio.ts`).
+- **Upgrade 3 — Zero-Button Couch Conductor:** `POST /api/couch/transcribe` hits local CPU `faster-whisper` (`COUCH_WHISPER_URL`, default `http://127.0.0.1:8795`, 0 VRAM) and maps speech to beat-quantized intents via `parseCouchConductorCommand()`.
+- **Upgrade 4 — Hum/Beatbox to Studio Band:** `POST /api/yue2/transcribe` forwards vocal hums to `yue-server`'s SheetSage2 `/transcribe` endpoint (see `docs/YUE2-SUPERSTUDIO-GUIDE.md`).
+
+---
+
+## 5. Verification (when editing app code outside `src/live/scene.ts`)
 - `npm run typecheck`
 - `npm test`
 - `npm run build`

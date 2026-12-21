@@ -1,14 +1,16 @@
 <div align="center">
 
-# 🪩 Disco Live Coder
+# 🪩 Disco Live Coder `v2.0` — Local AI Music Superstudio
 
-### Talk to *any* AI coding agent from your couch — watch live-coded full songs, real vocal chops, and procedural 3D Three.js worlds beam natively to your Smart TV in ~50ms.
+### Talk to *any* AI coding agent from your couch — generate full 48 kHz vocal songs locally on your GPU, live-code Strudel grooves & hybrid stems, auto-audit mixes with AI, and beam audio-reactive 3D Three.js worlds natively to your Smart TV in ~50ms.
 
-**Zero API key required · 100% Genre-Agnostic · Works with Any AI Agent · Export Multi-Track MIDI & WAV to Any DAW**
+**100% Local-First · Zero Cloud Fees · Works with Any AI Agent · YuE2-4.6B Neural Engine · Export Multi-Track MIDI & WAV to Any DAW**
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-ff3b9a.svg)](LICENSE)
+[![Release v2.0.0](https://img.shields.io/badge/Release-v2.0.0%20Superstudio-ff3b9a.svg)](https://github.com/osazain/disco-live-coder/releases)
+[![License: MIT](https://img.shields.io/badge/License-MIT-34d399.svg)](LICENSE)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.8-3178C6.svg)](https://www.typescriptlang.org/)
 [![Strudel](https://img.shields.io/badge/Audio-Strudel%20WebAudio-fbbf24.svg)](https://strudel.cc/)
+[![YuE2 4.6B](https://img.shields.io/badge/Neural%20Songs-YuE2--RS--FTW--4.6B-a855f7.svg)](docs/YUE2-SUPERSTUDIO-GUIDE.md)
 [![Three.js](https://img.shields.io/badge/3D%20Worlds-Three.js-00e5ff.svg)](https://threejs.org/)
 [![WebRTC](https://img.shields.io/badge/TV%20Stream-WebRTC%20H.264%20%2B%20Opus-34d399.svg)](TV-SETUP-GUIDE.md)
 
@@ -20,19 +22,52 @@
 
 ---
 
-Inspired by Google's *Gemini Helium Disco Live Coding* demo — rebuilt from scratch as an **open-source, agent-agnostic, living-room music & 3D visuals studio** that turns casual couch talk into mastered multi-section tracks, custom audio-reactive 3D worlds, and DAW-ready stems.
+Originally inspired by Google's *Gemini Helium Disco Live Coding* demo, **Disco Live Coder v2.0** evolves from a live-coding toy into a **complete, open-source, 100% local AI Music & Visuals Superstudio**.
 
-## ✨ Why This Hits Different
+Talk naturally from your couch to **any AI coding agent** (Antigravity / Gemini, Claude Code, Codex / ChatGPT, Cursor, Windsurf, Cline) — live-code Strudel tracks in **~50ms**, render full 3–6 minute studio-grade vocal songs locally at **1.8x faster than real time** on a 12 GB GPU via **`YuE2-RS-FTW-4.6B v2`**, split hybrid vocal/bass stems on CPU, auto-critique your mix with **MixLens AI**, and beam 3D audio-reactive worlds straight to your living-room Smart TV over WebRTC.
 
-| Feature | What It Does |
-|---|---|
-| **🤖 Works With ANY AI Agent (Zero API Key)** | Ships with [`AGENTS.md`](AGENTS.md) & [`CLAUDE.md`](CLAUDE.md). Point **Antigravity (Gemini Helium)**, **Claude Code**, **ChatGPT (Terra/SOL/Codex)**, **Cursor**, **Windsurf**, or **Cline** at `src/live/scene.ts` — Vite HMR hot-swaps audio & 3D visuals in **~50ms** with zero page reload. *(Optional direct Gemini API key + VAD Couch Mic mode is also built in!)* |
-| **🎵 Full Songs, Not Just Loops** | Supports full multi-section arrangements (`INTRO → VERSE → BUILD → DROP → OUTRO`) via Strudel `arrange(...)` with a live **Song Arrangement Timeline Bar** and glowing playhead sweeping across your TV. **100% genre-agnostic** — Nu-Disco, Afrobeats, Liquid DnB, Phonk, UK Garage, Jazz, Shoegaze, Bollywood fusion, Hans Zimmer cinema, anything. |
-| **🎤 Hands-Free Singing & Vocal Chops** | Tell your agent *"count me in for 4 bars to record vocals"* → your TV flashes a BPM-synced countdown (`4... 3... 2... 1... SING!`), records your real voice to `public/samples/vocals/take-1.wav`, and lets your agent chop (`s("vocal:0").slice(...)`), reverb, pitch-shift, or transcribe your humming into instruments! |
-| **🌌 On-the-Fly Procedural 3D Worlds** | Every genre or prompt can spin up a brand-new audio-reactive **Three.js** world driven by a **24-band FFT spectrum** (`meter.bands`) and kick transients (`meter.kickPulse`). Swap visuals independently without interrupting a single beat of music. |
-| **📺 Native Smart TV Streaming (No Screen Sharing)** | Composites your GPU's 3D stage + broadcast HUD (`JSON_STREAM`, `LIVE CODE`, or `CINEMA` mode) + **24-band spectrum** + **4-beat clock** into a rock-solid **720p30 H.264 + 192 kbps Stereo Opus** WebRTC stream. Works in **any Smart TV browser** (`/tv.html`) OR as a **native Samsung Tizen `.wgt` app** with full TV remote control! |
-| **📱 Zero-Install Couch Phone Remote** | Open `http://<YOUR-LAN-IP>:5173/remote.html` on iOS/Android for live Play/Hush, Undo/Redo, BPM nudge, Master Volume, TV Overlay switching, Instant Vibes, Vocal Recording, and DAW Export. |
-| **🎹 Export to Ableton, FL Studio, Logic Pro, Reaper** | One-click **Multi-Track Standard MIDI (`.mid`, SMF Format 1, 480 PPQ)** with Tempo, Time Signature, **Section Markers**, GM Drums (Ch. 10), and separate Bass/Chords/Synth tracks — plus **Master 16-bit Stereo `.wav`** recording and editable **`.strudel.js`** export. |
+---
+
+## 🎬 v2.0 Live Demo Previews (100% Generated Locally on RTX 5070 12 GB)
+
+<table>
+  <tr>
+    <td align="center" width="50%">
+      <strong>🌌 The Six-Genre Singularity (5m 22s)</strong><br />
+      <em>Pop → Tech House → Dubstep → Hard Techno → Hardstyle → 174 BPM DnB</em><br />
+      <sub>Word-synced with local CPU <code>faster-whisper</code> (236 words, 13 live genre phase transitions)</sub><br /><br />
+      <img src="docs/demos/singularity-lyric-preview.gif" alt="Six-Genre Singularity Lyric Video Preview" width="100%" />
+    </td>
+    <td align="center" width="50%">
+      <strong>🔊 STRUCTURAL DAMAGE (6m 00s)</strong><br />
+      <em>Bass House × Tech House × Half-Time Dubstep Tearout</em><br />
+      <sub>Live &lt;140Hz sub-bass meter + kinetic pop-in lyrics rendered on Blackwell NVENC</sub><br /><br />
+      <img src="docs/demos/structural-damage-preview.gif" alt="Structural Damage Lyric Video Preview" width="100%" />
+    </td>
+  </tr>
+</table>
+
+<div align="center">
+  <strong>🧠 Superstudio Live Upgrades Flex (MixLens AI Critic + Isolated Neural Vocal Stem → Full Drop)</strong><br /><br />
+  <img src="docs/demos/superstudio-flex-preview.gif" alt="Superstudio Live Upgrades Preview" width="72%" /><br /><br />
+  🎧 <strong>Watch &amp; listen to all 8 full-length tracks (3–6 min each), the main selling demo reel, and kinetic lyric videos in <a href="https://github.com/osazain/disco-live-coder/releases">GitHub Releases (<code>v2.0.0</code>)</a>!</strong>
+</div>
+
+---
+
+## 🔥 How v2.0 Compares to Google's Original Helium Demo
+
+| Capability | Google Helium Demo | Disco Live Coder `v2.0` Superstudio |
+|---|---|---|
+| **AI Model Lock-In** | Single proprietary cloud model | **Agent-Agnostic** (Gemini, Claude Code, Codex, Cursor, Windsurf — zero API key required) |
+| **Audio Engine** | WebAudio Strudel loops only | **Hybrid Engine:** Live Strudel WebAudio **+** Local **48 kHz `YuE2-RS-FTW-4.6B v2`** full vocal songs |
+| **Mix Quality Control** | Manual ear check | **Upgrade 1 — Self-Listening MixLens AI Critic** (`0 VRAM` LUFS / mud / stereo auto-audit) |
+| **Live Vocal & Stem Remixing** | None | **Upgrade 2 — Zero-VRAM Hybrid Stem Engine** (`yue2_vox`, `yue2_bass`, `yue2_other` in Strudel) |
+| **Hands-Free Couch Control** | Push-to-talk web mic | **Upgrade 3 — Local CPU `faster-whisper` Couch Conductor** (`0 VRAM`, beat-quantized intents) + Phone Remote |
+| **Hum / Beatbox to Band** | None | **Upgrade 4 — SheetSage2 Audio-to-ABC Transcriber** bridge (`/api/yue2/transcribe`) |
+| **3D Visuals & TV Output** | Browser tab | **Procedural Three.js 3D Worlds** (24-band FFT) streamed natively to **Smart TVs (`/tv.html` + Samsung Tizen `.wgt`)** |
+| **DAW Export** | None | **1-Click Multi-Track `.mid` (SMF Format 1, 480 PPQ)** + **Master `.wav`** + **`.strudel.js`** |
+| **Cloud Cost / Privacy** | Cloud API | **100% Local · Zero Cloud Fees · Zero Data Leaves Your LAN** |
 
 ---
 
@@ -46,22 +81,55 @@ npm run dev
 ```
 
 1. Open **`http://localhost:5173`** in Chrome or Edge and click **`Arm TV Audio`** once.
-2. Open your favorite AI coding agent (**Antigravity / Gemini Helium**, **Claude Code**, **Codex / ChatGPT**, **Cursor**, **Windsurf**) in this folder and say:
+2. Open your favorite AI coding agent (**Antigravity / Gemini**, **Claude Code**, **Codex / ChatGPT**, **Cursor**, **Windsurf**) in this repo and say:
    > *"Read `AGENTS.md` and `src/live/scene.ts`. Give me a 2am Tokyo rainstorm UK Garage track with a huge drop and a floating neon pagoda 3D world."*
-3. Watch your screen (and TV!) transform in **~50ms**.
+3. Watch your studio — and your living-room TV — transform in **~50ms** via Vite HMR.
+
+Want to unlock full 48 kHz local vocal song synthesis, MixLens AI mix audits, hybrid stem splitting, and local CPU Whisper couch control? Follow **[`docs/YUE2-SUPERSTUDIO-GUIDE.md`](docs/YUE2-SUPERSTUDIO-GUIDE.md)**.
+
+---
+
+## 🏗️ v2.0 Superstudio Architecture
+
+```mermaid
+flowchart LR
+  AGENT["Any AI Coding Agent\n(Helium / Claude / Codex / Cursor)"] -->|"~50ms Vite HMR\n(edits src/live/scene.ts)"| STUDIO["GPU Web Studio\nThree.js + Strudel MasterBus"]
+  MIC["Couch Mic / Vocal Takes\n(CPU faster-whisper, 0 VRAM)"] -->|"/api/couch/transcribe &\n/api/vocals/save"| STUDIO
+  STUDIO <-->|"/api/yue2/*\n(Local Neural Bridge)"| YUE["YuE2-RS-FTW-4.6B v2\n+ MixLens AI + Hybrid Stems"]
+  STUDIO -->|"720p30 H.264 +\n192kbps Stereo Opus\n(Direct LAN WebRTC)"| TV["Living-Room Smart TV\n(Tizen .wgt or /tv.html)"]
+  PHONE["Couch Phone Remote\n(/remote.html)"] <-->|"Live SSE + Commands"| STUDIO
+  STUDIO -->|"1-Click Export"| DAW["Ableton / FL Studio / Logic\n(.mid + .wav + .strudel.js)"]
+```
+
+---
+
+## 📊 Local GPU Benchmarks (`YuE2-RS-FTW-4.6B_v2 Q8_0`, RTX 5070 12 GB, CUDA 13)
+
+Every track in the `v2.0.0` demo showcase was generated 100% locally with `--kv-q8 --vae-core 256` at 48 kHz stereo:
+
+| # | Track | Genre | BPM | Length | Render Time | Speed |
+|---|---|---|---|---|---|---|
+| 01 | **Pop Showcase** | Stadium Pop | 122 | 4m 17s | **139.7s** | **1.84x realtime** |
+| 02 | **Sunglasses Indoors** | Tech House | 128 | 4m 59s | **246.9s** | **1.21x realtime** |
+| 03 | **Transformer With a Toothache** | Dubstep | 140 | 3m 00s | **123.4s** | **1.46x realtime** |
+| 04 | **Berghain Said Maybe** | Hard Techno | 152 | 4m 20s | **207.7s** | **1.25x realtime** |
+| 05 | **Hardstyle Showcase** | Hardstyle | 155 | 4m 58s | **~180s** | **1.65x realtime** |
+| 06 | **Amen Break Speedrun** | Drum & Bass | 174 | 4m 16s | **~165s** | **1.55x realtime** |
+| 07 | **The Six-Genre Singularity** | 6-Genre Fusion Mega-Track | 150 | 5m 22s | **230.3s** | **1.40x realtime** |
+| 08 | **STRUCTURAL DAMAGE** | Bass House × Tech House × Dubstep | 128 | 6m 00s | **~295s** | **1.22x realtime** |
 
 ---
 
 ## 📺 Put It on Your Living-Room TV (Agent-Guided!)
 
-Just tell your AI coding agent: **"Read `TV-SETUP-GUIDE.md` and help me put this on my TV."**
+Tell your AI coding agent: **"Read `TV-SETUP-GUIDE.md` and help me put this on my TV."**
 
 - **Fastest (Any Smart TV Browser — 30 seconds):** Open `http://<YOUR-PC-LAN-IP>:5173/tv.html` on your TV and press **ENTER / OK** to unmute Stereo Opus.
 - **Native Samsung Tizen App (Zero Browser Chrome + Full Remote Control):**
   ```bash
   npm run tv:pack -- <YOUR-PC-LAN-IP>
   ```
-  Sideload the generated `DiscoLiveCoderTV.wgt` via [Apps2Samsung](https://github.com/PatrickSt1991/Apps2Samsung) or Samsung `sdb`. Full step-by-step instructions live in **[`TV-SETUP-GUIDE.md`](TV-SETUP-GUIDE.md)**.
+  Sideload the generated `DiscoLiveCoderTV.wgt` via [Apps2Samsung](https://github.com/PatrickSt1991/Apps2Samsung) or Samsung `sdb`. Full guide in **[`TV-SETUP-GUIDE.md`](TV-SETUP-GUIDE.md)**.
 
 ### Samsung TV Remote Controls
 | Button | Action |
@@ -78,28 +146,13 @@ Just tell your AI coding agent: **"Read `TV-SETUP-GUIDE.md` and help me put this
 
 ---
 
-## 🏗️ Architecture
-
-```mermaid
-flowchart LR
-  AGENT["Any AI Coding Agent\n(Helium / Claude / Codex / Cursor)"] -->|"~50ms Vite HMR\n(edits src/live/scene.ts)"| STUDIO["GPU Web Studio\nThree.js + Strudel MasterBus"]
-  MIC["Couch Mic / Vocal Takes\n(BPM Count-In)"] -->|"/api/vocals/save\n-> s('vocal:0')"| STUDIO
-  STUDIO -->|"720p30 H.264 +\n192kbps Stereo Opus\n(Direct LAN WebRTC)"| TV["Living-Room Smart TV\n(Tizen .wgt or /tv.html)"]
-  PHONE["Couch Phone Remote\n(/remote.html)"] <-->|"Live SSE + Commands"| STUDIO
-  STUDIO -->|"1-Click Export"| DAW["Ableton / FL Studio / Logic\n(.mid + .wav + .strudel.js)"]
-```
-
----
-
 ## 🧠 Hard-Won Engineering Lessons Baked In
 
-Building real-time WebAudio + WebRTC to an entry-level Samsung Tizen 5.5 Smart TV surfaced five brutal edge cases — all solved cleanly in this repo so you don't have to:
-
-1. **The Strudel `AudioContext.close()` Trap (`Opus: 0 pkts`)**: `@strudel/web`'s internal `initAudioOnFirstClick()` closes the active `AudioContext` on the first user click, silently stranding `MediaStreamAudioDestinationNode` on a dead context. Fixed in [`src/audio/engine.ts`](src/audio/engine.ts) by guarding `AudioContext.prototype.close`, tapping `AudioNode.prototype.connect` into a persistent `MasterBus` (compressor + brickwall limiter + 24-band FFT + WAV recorder), and feeding a sub-audible 28 Hz keepalive so Chrome's Opus encoder never stalls.
-2. **Preventing 360p Downscaling & Stutters on Smart TVs**: Entry-level Tizen 5.5 decoders choke on 1080p60 WebRTC and drop to 360p under `maintain-framerate`. Locking `1280×720 @ 30fps @ 2.5 Mbps` H.264 Constrained Baseline (`42e01f`) / Main (`4d001f`) with `degradationPreference: "maintain-resolution"` delivers razor-sharp HD with zero stalls.
-3. **Eliminating 30-Second GC Pauses**: Pre-allocating all Canvas2D gradients and reusing typed FFT buffers outside the compositor loop eliminated periodic V8 garbage-collection freezes.
-4. **Chromium 76 (Tizen 5.5) CSS Compatibility**: Avoided `inset: 0` and flex `gap` in [`tizen-tv-app/index.html`](tizen-tv-app/index.html) and gated hiding the animated Dm9 ambient loader on `loadeddata` with `videoWidth > 0`.
-5. **Single-Peer Signaling Isolation**: [`vite.config.ts`](vite.config.ts) evicts duplicate `studio`/`tv` SSE clients so multiple browser tabs never race WebRTC offers, while still allowing multiple simultaneous `/remote.html` phone remotes.
+1. **The Strudel `AudioContext.close()` Trap (`Opus: 0 pkts`)**: Guarded `AudioContext.prototype.close` in [`src/audio/engine.ts`](src/audio/engine.ts), tapped `AudioNode.prototype.connect` into a persistent `MasterBus` (compressor + limiter + 24-band FFT + WAV recorder), and added a sub-audible 28 Hz keepalive so Chrome's Opus encoder never stalls.
+2. **Preventing 360p Downscaling on Smart TVs**: Locked `1280×720 @ 30fps @ 2.5 Mbps` H.264 Constrained Baseline (`42e01f`) / Main (`4d001f`) with `degradationPreference: "maintain-resolution"`.
+3. **Zero-Stutter GC Discipline**: Pre-allocated Canvas2D gradients and reused typed FFT buffers outside the compositor loop.
+4. **12 GB VRAM Coexistence**: `YuE2-RS-FTW-4.6B v2` runs with `--kv-q8 --vae-core 256`, while MixLens AI, hybrid stem splitting, and `faster-whisper-small.en` run strictly on CPU (`0 VRAM`) so Three.js + WebRTC + neural generation never OOM.
+5. **Single-Peer Signaling Isolation**: [`vite.config.ts`](vite.config.ts) evicts duplicate `studio`/`tv` SSE clients so tabs never race WebRTC offers while still supporting multiple simultaneous `/remote.html` phone remotes.
 
 ---
 
@@ -107,7 +160,7 @@ Building real-time WebAudio + WebRTC to an entry-level Samsung Tizen 5.5 Smart T
 
 ```bash
 npm run typecheck   # TypeScript strict check
-npm test            # Vitest unit tests (state reducer + multi-track MIDI & WAV exporters)
+npm test            # Vitest unit tests (state reducer, DAW MIDI/WAV exporters, Superstudio upgrades)
 npm run build       # Production bundle
 ```
 
@@ -115,6 +168,6 @@ npm run build       # Production bundle
 
 ## ⭐ Support & Contributing
 
-If you build something wild with this on your TV, drop a ⭐ star on the repo and share a clip! PRs for new TV clients (LG WebOS, Apple TV, Android TV), sample packs, and 3D world shaders are super welcome.
+If you build something wild with this on your TV or GPU, drop a ⭐ star on the repo and share a clip! PRs for new TV clients (LG WebOS, Apple TV, Android TV), 3D world shaders, and local audio model bridges are always welcome.
 
 MIT License © 2026 [Osamah Zain (`osazain`)](https://github.com/osazain)

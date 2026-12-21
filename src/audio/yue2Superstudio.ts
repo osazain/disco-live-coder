@@ -1,0 +1,169 @@
+/**
+ * Superstudio Upgrade Modules (Upgrades 1–4) for Disco Live Coder x YuE2-RS-FTW-4.6B
+ * 1. Self-Listening Producer (MixLens AI Critique)
+ * 2. True Hybrid Stem Engine (Neural Stems + Live-Coded Strudel on one Master Clock)
+ * 3. Zero-Button Couch Conductor (Beat-Quantized Natural Speech -> Studio Intent)
+ * 4. Hum / Beatbox -> Full Studio Band (SheetSage2 Audio-to-ABC-Score -> YuE2 Cover)
+ */
+
+export interface MixLensSummary {
+  rawOutput: string;
+  integratedLufs?: number;
+  truePeakDb?: number;
+  genre?: string;
+  key?: string;
+  recommendations: string[];
+}
+
+export interface HybridStemOptions {
+  bpm: number;
+  bars: number;
+  slug: string;
+  muteAiDrums?: boolean;
+  liveKickPattern?: string;
+  vocalGain?: number;
+  otherGain?: number;
+  bassGain?: number;
+}
+
+export type CouchAction =
+  | { type: "mute_layer"; layer: "drums" | "bass" | "vocals" | "chords"; bars?: number }
+  | { type: "set_bpm"; bpm: number }
+  | { type: "nudge_bpm"; delta: number }
+  | { type: "record_vocals"; bars: number }
+  | { type: "switch_visual"; theme: string }
+  | { type: "generate_yue2"; prompt: string }
+  | { type: "hush" }
+  | { type: "play" }
+  | { type: "unknown"; transcript: string };
+
+/**
+ * Parses MixLens `--ai` text output into actionable producer recommendations.
+ */
+export function parseMixLensCritique(rawOutput: string, genre?: string, key?: string): MixLensSummary {
+  const lufsMatch = rawOutput.match(/(-?\d+(?:\.\d+)?)\s*LUFS/i);
+  const peakMatch = rawOutput.match(/(?:true\s*peak|peak)[^\-\d]*(-?\d+(?:\.\d+)?)\s*dB/i);
+  const integratedLufs = lufsMatch ? Number(lufsMatch[1]) : undefined;
+  const truePeakDb = peakMatch ? Number(peakMatch[1]) : undefined;
+
+  const recommendations: string[] = [];
+  if (integratedLufs !== undefined) {
+    if (integratedLufs < -14) {
+      recommendations.push(`Mix is quiet (${integratedLufs} LUFS) — push bus limiter or increase stem gain.`);
+    } else if (integratedLufs > -6) {
+      recommendations.push(`Mix is over-compressed (${integratedLufs} LUFS) — back off master gain for punch.`);
+    }
+  }
+  if (truePeakDb !== undefined && truePeakDb > -0.3) {
+    recommendations.push(`True peak hot (${truePeakDb} dBTP) — engage -1 dB brickwall ceiling before TV/DAW export.`);
+  }
+  if (/mud|boomy|low[- ]end/i.test(rawOutput)) {
+    recommendations.push("Detected low-end buildup — apply .hpf(160) on vocal/other stems to clear sub headroom.");
+  }
+  if (/narrow|mono/i.test(rawOutput)) {
+    recommendations.push("Stereo image narrow — add subtle .pan(sine.range(-0.25, 0.25).slow(4)) and .room(0.35).");
+  }
+  if (recommendations.length === 0) {
+    recommendations.push("Mix balance within target bounds — ready for live performance and TV broadcast.");
+  }
+
+  return { rawOutput, integratedLufs, truePeakDb, genre, key, recommendations };
+}
+
+/**
+ * Generates clock-locked Strudel code uniting neural YuE2 stems with live-coded drums.
+ */
+export function buildHybridStrudelCode(opts: HybridStemOptions): string {
+  const bpm = Math.max(60, Math.min(220, Math.round(opts.bpm)));
+  const bars = Math.max(1, Math.round(opts.bars));
+  const voxGain = opts.vocalGain ?? 0.88;
+  const otherGain = opts.otherGain ?? 0.62;
+  const bassGain = opts.bassGain ?? 0.68;
+  const kick = opts.liveKickPattern ?? 's("bd*4").gain(0.92)';
+
+  const layers: string[] = [
+    `  // Neural YuE2 vocal/center stem locked to ${bars}-bar grid`,
+    `  s("yue2_vox:0").loopAt(${bars}).hpf(180).room(0.28).gain(${voxGain}),`,
+    `  // Neural YuE2 stereo harmonic bed`,
+    `  s("yue2_other:0").loopAt(${bars}).hpf(140).gain(${otherGain}),`,
+  ];
+
+  if (!opts.muteAiDrums) {
+    layers.push(`  // Neural YuE2 sub/bass foundation`);
+    layers.push(`  s("yue2_bass:0").loopAt(${bars}).lpf(220).gain(${bassGain}),`);
+  } else {
+    layers.push(`  // Live-coded Strudel drums replacing AI drums on master clock`);
+    layers.push(`  ${kick},`);
+    layers.push(`  s("~ cp ~ cp").gain(0.76),`);
+    layers.push(`  s("hh*8").swing(4).gain(0.38),`);
+  }
+
+  return [
+    `// Hybrid Neural + Live-Coded Arrangement (${opts.slug})`,
+    `setcpm(${bpm}/4)`,
+    `stack(`,
+    ...layers,
+    `)`,
+  ].join("\n");
+}
+
+/**
+ * Parses zero-button couch speech into beat-quantized studio commands.
+ */
+export function parseCouchConductorCommand(transcript: string, currentBpm = 124): CouchAction {
+  const t = transcript.trim().toLowerCase();
+  if (!t) return { type: "unknown", transcript };
+
+  if (/\b(stop|hush|silence|pause)\b/.test(t)) return { type: "hush" };
+  if (/\b(play|resume|drop it|go)\b/.test(t) && t.split(/\s+/).length <= 4) return { type: "play" };
+
+  const recMatch = t.match(/record.*?(?:vocal|sing|hum|voice).*?(\d+)\s*bar/);
+  if (recMatch || /\b(count me in|record my vocal|record vocals)\b/.test(t)) {
+    return { type: "record_vocals", bars: recMatch ? Number(recMatch[1]) : 4 };
+  }
+
+  const bpmExact = t.match(/\b(?:bpm|tempo|speed).*?(\d{2,3})\b/) ?? t.match(/\b(\d{2,3})\s*bpm\b/);
+  if (bpmExact) {
+    return { type: "set_bpm", bpm: Math.max(60, Math.min(220, Number(bpmExact[1]))) };
+  }
+  if (/\b(faster|speed up|energy up)\b/.test(t)) return { type: "nudge_bpm", delta: 6 };
+  if (/\b(slower|slow down|chill)\b/.test(t)) return { type: "nudge_bpm", delta: -6 };
+
+  const muteMatch = t.match(/\b(?:cut|mute|drop out|kill)\s+(?:the\s+)?(drums|bass|vocals|chords)(?:.*?(\d+)\s*bar)?/);
+  if (muteMatch) {
+    return {
+      type: "mute_layer",
+      layer: muteMatch[1] as "drums" | "bass" | "vocals" | "chords",
+      bars: muteMatch[2] ? Number(muteMatch[2]) : undefined,
+    };
+  }
+
+  const visMatch = t.match(/\b(?:visuals?|world|room|tv)\s+(?:to\s+|like\s+)?(.+)$/);
+  if (visMatch && visMatch[1]) {
+    return { type: "switch_visual", theme: visMatch[1].trim() };
+  }
+
+  if (/\b(generate|make|create|compose|give me)\b/.test(t)) {
+    return { type: "generate_yue2", prompt: transcript.trim() };
+  }
+
+  return { type: "unknown", transcript: `${transcript.trim()} (bpm=${currentBpm})` };
+}
+
+/**
+ * Builds a YuE2 /synth payload seeded with a transcribed ABC score from a couch hum.
+ */
+export function buildCoverFromScorePayload(
+  abcScore: string,
+  style: string,
+  lyrics: string,
+  maxDuration = 120
+): Record<string, unknown> {
+  return {
+    style,
+    lyrics,
+    score: abcScore,
+    cot: "full",
+    max_duration: maxDuration,
+  };
+}

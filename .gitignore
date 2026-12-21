@@ -10,3 +10,7 @@ exports/
 ASTRA_PROMPT.md
 public/samples/vocals/*.wav
 public/samples/vocals/strudel.json
+public/samples/yue2/*.wav
+public/samples/yue2/*.mp3
+public/samples/yue2/strudel.json
+yue2-studio/
