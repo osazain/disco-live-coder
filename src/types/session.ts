@@ -33,6 +33,7 @@ export interface SessionState {
   key: string; // e.g. "D minor"
   bpm: number; // 60..200
   sections: SongSection[]; // Full-song arrangement sections (empty = single loop)
+  lyrics?: string[]; // Optional live lyrics rendered as 3D spatial typography inside the morphing world
   sampleUrls: string[]; // Optional extra sample pack URLs loaded into Strudel
   strudelCode: string; // Live-evaluated Strudel code (empty string = blank canvas)
   visualCode: string; // Live-evaluated Three.js 3D world code (empty = built-in archetype)
@@ -78,6 +79,7 @@ export interface GeminiLiveCodeResponse {
   key?: string;
   bpm?: number;
   sections?: SongSection[];
+  lyrics?: string[];
   sampleUrls?: string[];
   strudelCode: string;
   visualCode?: string;

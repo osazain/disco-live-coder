@@ -86,6 +86,7 @@ export function createBlankSessionState(): SessionState {
     key: "D minor",
     bpm: 122,
     sections: [],
+    lyrics: [],
     sampleUrls: [],
     strudelCode: "",
     visualCode: "",
@@ -149,6 +150,12 @@ export function applyLiveCodeResponse(
       : response.sections !== undefined
       ? normalizeSections(response.sections)
       : state.sections;
+  const nextLyrics =
+    response.intent.action === "compose.clear"
+      ? []
+      : Array.isArray(response.lyrics)
+      ? response.lyrics.filter((l): l is string => typeof l === "string" && l.trim().length > 0)
+      : state.lyrics ?? [];
   const nextSampleUrls = Array.isArray(response.sampleUrls)
     ? response.sampleUrls.filter((u): u is string => typeof u === "string" && u.trim().length > 0)
     : state.sampleUrls;
@@ -171,6 +178,7 @@ export function applyLiveCodeResponse(
     key: nextKey,
     bpm: nextBpm,
     sections: nextSections,
+    lyrics: nextLyrics,
     sampleUrls: nextSampleUrls,
     strudelCode: isNoop ? state.strudelCode : cleanedAudio,
     visualCode: cleanedVisual,

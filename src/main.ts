@@ -326,6 +326,14 @@ async function applyResponse(
   tvBroadcaster.pushEvent(streamEv);
 
   stage.updateVisuals(state.visuals);
+  stage.setLiveTypography({
+    songTitle: state.songTitle,
+    genre: state.genre,
+    bpm: state.bpm,
+    sections: state.sections,
+    lyrics: state.lyrics,
+    lastSummary: state.lastSummary,
+  });
 
   // Hot-swap on-the-fly 3D world code if updated
   if (state.visualRevision !== prevVisualRevision) {
@@ -771,6 +779,14 @@ if (LIVE_SCENE.strudelCode || LIVE_SCENE.visualCode) {
   hud.renderSession(state);
   hud.renderUsage(client.getUsageStats(), client.hasApiKey());
   stage.updateVisuals(state.visuals);
+  stage.setLiveTypography({
+    songTitle: state.songTitle,
+    genre: state.genre,
+    bpm: state.bpm,
+    sections: state.sections,
+    lyrics: state.lyrics,
+    lastSummary: state.lastSummary,
+  });
   if (state.visualCode) {
     stage.evaluateVisualCode(state.visualCode);
   }

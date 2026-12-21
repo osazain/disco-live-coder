@@ -28,29 +28,43 @@ Talk naturally from your couch to **any AI coding agent** (Antigravity / Gemini,
 
 ---
 
-## 🎬 v2.0 Live Demo Previews (100% Generated Locally on RTX 5070 12 GB)
+## 🎬 v2.0 1080p Three.js 3D Cinema & Live World Previews (100% Generated Locally on RTX 5070 12 GB)
+
+Every visual below is rendered in **real-time WebGL2 Three.js** (`ACESFilmicToneMapping` + `UnrealBloomPass` + custom GLSL Chromatic Aberration + dynamic 6-shot camera choreography + **Bidirectional 3D World ↔ 3D Spatial Typography** synced to local CPU `faster-whisper` lyrics):
 
 <table>
   <tr>
     <td align="center" width="50%">
       <strong>🌌 The Six-Genre Singularity (5m 22s)</strong><br />
       <em>Pop → Tech House → Dubstep → Hard Techno → Hardstyle → 174 BPM DnB</em><br />
-      <sub>Word-synced with local CPU <code>faster-whisper</code> (236 words, 13 live genre phase transitions)</sub><br /><br />
-      <img src="docs/demos/singularity-lyric-preview.gif" alt="Six-Genre Singularity Lyric Video Preview" width="100%" />
+      <sub>6 morphing 3D universes + word-synced kinetic typography</sub><br /><br />
+      <img src="docs/demos/singularity-lyric-preview.gif" alt="Six-Genre Singularity 3D Cinema Preview" width="100%" />
     </td>
     <td align="center" width="50%">
       <strong>🔊 STRUCTURAL DAMAGE (6m 00s)</strong><br />
       <em>Bass House × Tech House × Half-Time Dubstep Tearout</em><br />
-      <sub>Live &lt;140Hz sub-bass meter + kinetic pop-in lyrics rendered on Blackwell NVENC</sub><br /><br />
-      <img src="docs/demos/structural-damage-preview.gif" alt="Structural Damage Lyric Video Preview" width="100%" />
+      <sub>1080p Three.js WebGL2 + UnrealBloomPass rendered at ~45 FPS</sub><br /><br />
+      <img src="docs/demos/structural-damage-preview.gif" alt="Structural Damage 3D Cinema Preview" width="100%" />
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="50%">
+      <strong>🌀 HYPNOTIC STATIC (6m 00s)</strong><br />
+      <em>Dark Hypnotic Midtempo Bass (98 BPM)</em><br />
+      <sub>Swirling crimson-obsidian spiral rings + sub-bass shockwaves</sub><br /><br />
+      <img src="docs/demos/hypnotic-static-preview.gif" alt="Hypnotic Static 3D Cinema Preview" width="100%" />
+    </td>
+    <td align="center" width="50%">
+      <strong>⚡ DANGEROUS FREQUENCY (4m 35s)</strong><br />
+      <em>3-Drop Heavy Dubstep × Stadium Pop-R&amp;B Anthem (140 BPM)</em><br />
+      <sub>Live 3D spatial lyric ribbons reacting bidirectionally with world lighting</sub><br /><br />
+      <img src="docs/demos/dangerous-frequency-preview.gif" alt="Dangerous Frequency 3D Cinema Preview" width="100%" />
     </td>
   </tr>
 </table>
 
 <div align="center">
-  <strong>🧠 Superstudio Live Upgrades Flex (MixLens AI Critic + Isolated Neural Vocal Stem → Full Drop)</strong><br /><br />
-  <img src="docs/demos/superstudio-flex-preview.gif" alt="Superstudio Live Upgrades Preview" width="72%" /><br /><br />
-  🎧 <strong>Watch &amp; listen to all 8 full-length tracks (3–6 min each), the main selling demo reel, and kinetic lyric videos in <a href="https://github.com/osazain/disco-live-coder/releases">GitHub Releases (<code>v2.0.0</code>)</a>!</strong>
+  🎧 <strong>Watch &amp; listen to all 11 full-length local neural tracks (3–6 min each) and the 1080p Three.js 3D Cinema Sizzle Reel in <a href="https://github.com/osazain/disco-live-coder/releases">GitHub Releases (<code>v2.0.0</code>)</a>!</strong>
 </div>
 
 ---
@@ -65,7 +79,7 @@ Talk naturally from your couch to **any AI coding agent** (Antigravity / Gemini,
 | **Live Vocal & Stem Remixing** | None | **Upgrade 2 — Zero-VRAM Hybrid Stem Engine** (`yue2_vox`, `yue2_bass`, `yue2_other` in Strudel) |
 | **Hands-Free Couch Control** | Push-to-talk web mic | **Upgrade 3 — Local CPU `faster-whisper` Couch Conductor** (`0 VRAM`, beat-quantized intents) + Phone Remote |
 | **Hum / Beatbox to Band** | None | **Upgrade 4 — SheetSage2 Audio-to-ABC Transcriber** bridge (`/api/yue2/transcribe`) |
-| **3D Visuals & TV Output** | Browser tab | **Procedural Three.js 3D Worlds** (24-band FFT) streamed natively to **Smart TVs (`/tv.html` + Samsung Tizen `.wgt`)** |
+| **3D Visuals & TV Output** | Browser tab | **Morphing Three.js 3D Worlds + Bidirectional 3D Spatial Typography** (`UnrealBloomPass`, 24-band FFT) + **Offline 1080p30 3D Cinema Renderer (`/cinema.html`)** + **Smart TVs (`/tv.html` + Samsung Tizen `.wgt`)** |
 | **DAW Export** | None | **1-Click Multi-Track `.mid` (SMF Format 1, 480 PPQ)** + **Master `.wav`** + **`.strudel.js`** |
 | **Cloud Cost / Privacy** | Cloud API | **100% Local · Zero Cloud Fees · Zero Data Leaves Your LAN** |
 
@@ -117,6 +131,9 @@ Every track in the `v2.0.0` demo showcase was generated 100% locally with `--kv-
 | 06 | **Amen Break Speedrun** | Drum & Bass | 174 | 4m 16s | **~165s** | **1.55x realtime** |
 | 07 | **The Six-Genre Singularity** | 6-Genre Fusion Mega-Track | 150 | 5m 22s | **230.3s** | **1.40x realtime** |
 | 08 | **STRUCTURAL DAMAGE** | Bass House × Tech House × Dubstep | 128 | 6m 00s | **~295s** | **1.22x realtime** |
+| 09 | **HYPNOTIC STATIC** | Dark Hypnotic Midtempo Bass | 98 | 6m 00s | **324.9s** | **1.11x realtime** |
+| 10 | **DANGEROUS FREQUENCY** | 3-Drop Heavy Dubstep × Pop-R&B | 140 | 4m 35s | **245.7s** | **1.12x realtime** |
+| 11 | **GHOST IN THE PENTHOUSE** | Melodic Trap × Tech House × West Coast × Dubstep | 128 | 4m 25s | **297.5s** | **0.89x realtime** |
 
 ---
 

@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=1920, height=1080, initial-scale=1.0" />
+    <title>Disco Live Coder — 1080p Three.js Cinema Renderer</title>
+    <style>
+      * { margin: 0; padding: 0; box-sizing: border-box; }
+      html, body {
+        width: 1920px;
+        height: 1080px;
+        overflow: hidden;
+        background: #030308;
+        font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+      }
+      #webgl-container { position: fixed; inset: 0; width: 1920px; height: 1080px; }
+      #compositor { position: fixed; inset: 0; width: 1920px; height: 1080px; z-index: 2; }
+    </style>
+  </head>
+  <body>
+    <div id="webgl-container"></div>
+    <canvas id="compositor" width="1920" height="1080"></canvas>
+    <script type="module" src="/src/cinema/cinemaMain.ts"></script>
+  </body>
+</html>

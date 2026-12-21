@@ -30,6 +30,16 @@ export const LIVE_SCENE: GeminiLiveCodeResponse = {
     { name: "LAST NIGHT", bars: 8, color: "#ff6b53" },
     { name: "AFTERGLOW", bars: 4, color: "#00d5c5" },
   ],
+  lyrics: [
+    "DOORS OPEN — FEEL THE ROOM FILL UP",
+    "SWEAT ON THE WALLS — 128 ON THE FLOOR",
+    "FIRST LIFT — HANDS TO THE CEILING",
+    "SOLD OUT LAST NIGHT — DROP IT!",
+    "LIGHTS OUT — HEAR THE BASS BREATHE",
+    "ONE MORE TIME — RUN IT BACK",
+    "LAST NIGHT — WE OWN THE DARK",
+    "AFTERGLOW — NEVER LEAVE THE CLUB",
+  ],
   sampleUrls: ["/samples/vocals/strudel.json"],
   strudelCode: `setcpm(128/4)
 // Full-song export cue

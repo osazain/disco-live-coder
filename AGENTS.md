@@ -91,7 +91,8 @@ When `YuE2-Studio` is running locally (configure `YUE2_API_URL` and `YUE2_ROOT` 
 
 ---
 
-## 5. Verification (when editing app code outside `src/live/scene.ts`)
+- **3D Worlds + Bidirectional 3D Spatial Typography:** `VisualStage` (`src/visuals/stage.ts` + `src/visuals/worldTypography.ts`) ALWAYS renders a real-time **UnrealBloomPass** morphing 3D world with **3D holographic kinetic typography living inside the 3D scene**. Add a `lyrics?: string[]` array to `LIVE_SCENE` so every lyric line floats, orbits, and reacts to the 3D world's palette/kicks while firing shockwave impulses back into the world's lighting, bloom, and geometry on every phrase change or live edit!
+- **Verification (when editing app code outside `src/live/scene.ts`)**
 - `npm run typecheck`
 - `npm test`
 - `npm run build`

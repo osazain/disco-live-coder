@@ -1,6 +1,10 @@
 import * as THREE from "three";
+import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer.js";
+import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
+import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
 import type { AudioMeterSnapshot } from "../audio/engine";
 import type { SceneArchetype, VisualConfig } from "../types/session";
+import { WorldTypographyRig, type LiveTypographyInput } from "./worldTypography";
 
 export interface VisualEvalResult {
   ok: boolean;
@@ -27,6 +31,7 @@ type WorldUpdateFn = (
 export interface StageController {
   mount(canvas: HTMLCanvasElement, initialConfig: VisualConfig): void;
   updateVisuals(nextConfig: VisualConfig): void;
+  setLiveTypography(data: LiveTypographyInput): void;
   evaluateVisualCode(code: string): VisualEvalResult;
   setAudioMeter(snapshot: AudioMeterSnapshot): void;
   triggerTransitionPulse(intensity?: number): void;
@@ -43,10 +48,19 @@ interface CustomWorldHandle {
 
 export function createStageController(): StageController {
   let renderer: THREE.WebGLRenderer | null = null;
+  let composer: EffectComposer | null = null;
+  let bloomPass: UnrealBloomPass | null = null;
+  let typographyRig: WorldTypographyRig | null = null;
+  let pendingTypography: LiveTypographyInput | null = null;
   let scene: THREE.Scene | null = null;
   let camera: THREE.PerspectiveCamera | null = null;
   let rafId = 0;
   let disposed = false;
+
+  // Smoothly morphed continuous visual scalars (zero snapping on edits!)
+  let currentIntensity = 0.75;
+  let currentBloom = 0.85;
+  let currentCameraSpeed = 0.45;
 
   let targetConfig: VisualConfig = {
     archetype: "disco_ball",
@@ -459,6 +473,7 @@ export function createStageController(): StageController {
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
     renderer.setSize(w, h, false);
+    composer?.setSize(w, h);
   }
 
   function animate(nowMs: number): void {
@@ -468,19 +483,34 @@ export function createStageController(): StageController {
     const t = nowMs * 0.001;
     const energy = meter.energy;
     const kick = meter.kickPulse;
-    const intensity = targetConfig.intensity;
+
+    // Continuously morph intensity, bloom, cameraSpeed, fog, and palette (never snaps on edit!)
+    currentIntensity += (targetConfig.intensity - currentIntensity) * 0.05;
+    currentBloom += (targetConfig.bloom - currentBloom) * 0.05;
+    currentCameraSpeed += (targetConfig.cameraSpeed - currentCameraSpeed) * 0.05;
+    const intensity = currentIntensity;
 
     c0.lerp(t0, 0.045);
     c1.lerp(t1, 0.045);
     c2.lerp(t2, 0.045);
     transitionPulse *= 0.92;
-    renderer.toneMappingExposure = 1.16 + kick * 0.22 * intensity + transitionPulse * 0.3;
+
+    // Update 3D spatial typography INSIDE the morphing world & feed its impulse back into the world!
+    const typoFb = typographyRig
+      ? typographyRig.update(t, meter, camera, c0, c1, transitionPulse)
+      : { impulse: 0, anchor: new THREE.Vector3(), isHype: false };
+    const combinedPulse = Math.min(1.6, transitionPulse + typoFb.impulse * 0.55);
+
+    renderer.toneMappingExposure = 1.16 + kick * 0.22 * intensity + combinedPulse * 0.28;
+    if (bloomPass) {
+      bloomPass.strength = 0.45 + currentBloom * 0.55 + energy * 0.35 + kick * 0.28 + combinedPulse * 0.35;
+    }
 
     if (scene.fog instanceof THREE.FogExp2) {
       scene.fog.density += (targetConfig.fogDensity - scene.fog.density) * 0.04;
     }
 
-    const lightBoost = 1 + kick * 1.4 * intensity + transitionPulse * 2.2;
+    const lightBoost = 1 + kick * 1.4 * intensity + combinedPulse * 2.1;
     if (keyLight) {
       keyLight.color.copy(c0);
       keyLight.intensity = 34 * lightBoost;
@@ -489,17 +519,17 @@ export function createStageController(): StageController {
     }
     if (rimLight) {
       rimLight.color.copy(c1);
-      rimLight.intensity = 30 * (1 + meter.mid * 1.2 + transitionPulse);
+      rimLight.intensity = 30 * (1 + meter.mid * 1.2 + combinedPulse);
     }
     if (fillLight) {
       fillLight.color.copy(c2);
-      fillLight.intensity = 24 * (1 + meter.low * 1.5);
+      fillLight.intensity = 24 * (1 + meter.low * 1.5 + typoFb.impulse * 0.8);
     }
 
-    // If a live-generated custom Three.js world is active, run it safely
+    // If a live-generated custom Three.js world is active, run it safely WITH 3D typography + bloom!
     if (activeCustom && targetConfig.archetype === "custom_live") {
       try {
-        activeCustom.update(t, meter, transitionPulse);
+        activeCustom.update(t, meter, combinedPulse);
       } catch (err) {
         console.warn("[Stage] Custom world threw during frame — rolling back to built-in:", err);
         disposeCustomWorld(activeCustom);
@@ -507,12 +537,13 @@ export function createStageController(): StageController {
         targetConfig.archetype = "disco_ball";
         setArchetypeVisibility("disco_ball");
       }
-      renderer.render(scene, camera);
+      if (composer) composer.render();
+      else renderer.render(scene, camera);
       return;
     }
 
     // Built-in world animation
-    const orbitSpeed = 0.14 + targetConfig.cameraSpeed * 0.35;
+    const orbitSpeed = 0.14 + currentCameraSpeed * 0.35;
     if (targetConfig.archetype === "neon_tunnel") {
       camera.position.x = Math.sin(t * orbitSpeed) * 1.4;
       camera.position.y = Math.cos(t * orbitSpeed * 0.8) * 1.1;
@@ -625,13 +656,17 @@ export function createStageController(): StageController {
         transitionPulse * 0.12;
     }
 
-    renderer.render(scene, camera);
+    if (composer) composer.render();
+    else renderer.render(scene, camera);
   }
 
   return {
     mount(canvas: HTMLCanvasElement, initialConfig: VisualConfig) {
       disposed = false;
       targetConfig = { ...initialConfig };
+      currentIntensity = initialConfig.intensity;
+      currentBloom = initialConfig.bloom;
+      currentCameraSpeed = initialConfig.cameraSpeed;
       t0.set(initialConfig.palette[0]);
       t1.set(initialConfig.palette[1]);
       t2.set(initialConfig.palette[2]);
@@ -651,11 +686,34 @@ export function createStageController(): StageController {
       renderer.toneMappingExposure = 1.18;
 
       buildScene();
+      if (scene && camera) {
+        // Always mount 3D Spatial Typography inside the morphing world
+        typographyRig = new WorldTypographyRig();
+        scene.add(typographyRig.group);
+        if (pendingTypography) {
+          typographyRig.setData(pendingTypography);
+        }
+
+        // Real-time HDR UnrealBloomPass so both 3D worlds and 3D typography glow cinematically
+        composer = new EffectComposer(renderer);
+        composer.addPass(new RenderPass(scene, camera));
+        bloomPass = new UnrealBloomPass(
+          new THREE.Vector2(window.innerWidth, window.innerHeight),
+          0.75,
+          0.55,
+          0.2
+        );
+        composer.addPass(bloomPass);
+      }
       window.addEventListener("resize", handleResize);
       rafId = requestAnimationFrame(animate);
     },
 
     updateVisuals(nextConfig: VisualConfig) {
+      const paletteChanged =
+        nextConfig.palette[0] !== targetConfig.palette[0] ||
+        nextConfig.palette[1] !== targetConfig.palette[1] ||
+        nextConfig.archetype !== targetConfig.archetype;
       targetConfig = {
         ...nextConfig,
         palette: [nextConfig.palette[0], nextConfig.palette[1], nextConfig.palette[2]],
@@ -664,6 +722,15 @@ export function createStageController(): StageController {
       t1.set(nextConfig.palette[1]);
       t2.set(nextConfig.palette[2]);
       setArchetypeVisibility(nextConfig.archetype);
+      if (paletteChanged) {
+        transitionPulse = Math.min(1.5, Math.max(transitionPulse, 0.95));
+        typographyRig?.triggerMorphImpulse(0.9);
+      }
+    },
+
+    setLiveTypography(data: LiveTypographyInput) {
+      pendingTypography = data;
+      typographyRig?.setData(data);
     },
 
     evaluateVisualCode,
@@ -674,6 +741,7 @@ export function createStageController(): StageController {
 
     triggerTransitionPulse(intensity = 1) {
       transitionPulse = Math.min(1.5, Math.max(transitionPulse, intensity));
+      typographyRig?.triggerMorphImpulse(intensity * 0.8);
     },
 
     dispose() {
@@ -682,6 +750,11 @@ export function createStageController(): StageController {
       window.removeEventListener("resize", handleResize);
       disposeCustomWorld(activeCustom);
       activeCustom = null;
+      typographyRig?.dispose();
+      typographyRig = null;
+      composer?.dispose();
+      composer = null;
+      bloomPass = null;
       for (const g of disposableGeos) g.dispose();
       for (const m of disposableMats) m.dispose();
       disposableGeos.length = 0;
