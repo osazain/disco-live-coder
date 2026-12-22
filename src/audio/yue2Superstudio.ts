@@ -27,6 +27,8 @@ export interface HybridStemOptions {
 }
 
 export type CouchAction =
+  | { type: "scene" | "save_scene"; name: string }
+  | { type: "undo" | "redo" }
   | { type: "mute_layer"; layer: "drums" | "bass" | "vocals" | "chords"; bars?: number }
   | { type: "set_bpm"; bpm: number }
   | { type: "nudge_bpm"; delta: number }
@@ -111,18 +113,29 @@ export function buildHybridStrudelCode(opts: HybridStemOptions): string {
  * Parses zero-button couch speech into beat-quantized studio commands.
  */
 export function parseCouchConductorCommand(transcript: string, currentBpm = 124): CouchAction {
-  const t = transcript.trim().toLowerCase();
+  const t = transcript.trim().toLowerCase().replace(/[.!?]+$/, "");
+  if (t === "undo" || t === "redo") return { type: t };
+  const slot = t.match(/^(scene|save as)\s+(.+)$/);
+  if (slot) {
+    const name = slot[2]!.trim();
+    const index = ["one", "two", "three", "four"].indexOf(name);
+    return { type: slot[1] === "scene" ? "scene" : "save_scene", name: index < 0 ? name : String(index + 1) };
+  }
   if (!t) return { type: "unknown", transcript };
 
-  if (/\b(stop|hush|silence|pause)\b/.test(t)) return { type: "hush" };
-  if (/\b(play|resume|drop it|go)\b/.test(t) && t.split(/\s+/).length <= 4) return { type: "play" };
+  if (/^(stop|hush|silence|pause)( the music)?$/.test(t)) return { type: "hush" };
+  if (/^(play|resume|drop it|go)( the music)?$/.test(t)) return { type: "play" };
 
   const recMatch = t.match(/record.*?(?:vocal|sing|hum|voice).*?(\d+)\s*bar/);
   if (recMatch || /\b(count me in|record my vocal|record vocals)\b/.test(t)) {
     return { type: "record_vocals", bars: recMatch ? Number(recMatch[1]) : 4 };
   }
 
-  const bpmExact = t.match(/\b(?:bpm|tempo|speed).*?(\d{2,3})\b/) ?? t.match(/\b(\d{2,3})\s*bpm\b/);
+  // Keep creative prompts containing tempo or instrument hints on the composing path.
+  if (/\b(generate|make|create|compose|give me)\b/.test(t) && !/^make (it|that) \d+\s*bpm$/.test(t)) {
+    return { type: "generate_yue2", prompt: transcript.trim() };
+  }
+  const bpmExact = t.match(/^(?:(?:set |change )?(?:the )?(?:bpm|tempo|speed)(?: it)?(?: up| down)?(?: to)? |make (?:it|that) |set (?:it )?to )?(\d{2,3})\s*(?:bpm|beats per minute)?$/);
   if (bpmExact) {
     return { type: "set_bpm", bpm: Math.max(60, Math.min(220, Number(bpmExact[1]))) };
   }
@@ -141,10 +154,6 @@ export function parseCouchConductorCommand(transcript: string, currentBpm = 124)
   const visMatch = t.match(/\b(?:visuals?|world|room|tv)\s+(?:to\s+|like\s+)?(.+)$/);
   if (visMatch && visMatch[1]) {
     return { type: "switch_visual", theme: visMatch[1].trim() };
-  }
-
-  if (/\b(generate|make|create|compose|give me)\b/.test(t)) {
-    return { type: "generate_yue2", prompt: transcript.trim() };
   }
 
   return { type: "unknown", transcript: `${transcript.trim()} (bpm=${currentBpm})` };

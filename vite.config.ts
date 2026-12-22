@@ -647,6 +647,59 @@ function yue2BridgePlugin(): Plugin {
         });
       });
 
+      // POST /api/perform/analyze?mode=hum|beatbox&bpm=128&key=F%20minor -> Universal Phone/Browser Hum & Beatbox analyzer
+      server.middlewares.use("/api/perform/analyze", (req: IncomingMessage, res: ServerResponse) => {
+        res.setHeader("Access-Control-Allow-Origin", "*");
+        res.setHeader("Access-Control-Allow-Headers", "Content-Type");
+        res.setHeader("Access-Control-Allow-Methods", "POST,OPTIONS");
+        if (req.method === "OPTIONS") {
+          res.writeHead(204);
+          res.end();
+          return;
+        }
+        if (req.method !== "POST") {
+          res.writeHead(405, { "Content-Type": "application/json" });
+          res.end(JSON.stringify({ ok: false, error: "Method not allowed" }));
+          return;
+        }
+        const url = new URL(req.url ?? "/", "http://localhost");
+        const mode = (url.searchParams.get("mode") ?? "hum").toLowerCase() === "beatbox" ? "beatbox" : "hum";
+        const bpm = Number(url.searchParams.get("bpm") ?? "128") || 128;
+        const key = (url.searchParams.get("key") ?? "C minor").slice(0, 32);
+        const chunks: Buffer[] = [];
+        req.on("data", (c: Buffer) => chunks.push(Buffer.isBuffer(c) ? c : Buffer.from(c)));
+        req.on("end", () => {
+          const tmpFile = resolve(tmpdir(), `dlc-perform-${Date.now()}-${Math.random().toString(36).slice(2, 7)}.audio`);
+          try {
+            const buf = Buffer.concat(chunks);
+            if (buf.length < 256) {
+              res.writeHead(400, { "Content-Type": "application/json" });
+              res.end(JSON.stringify({ ok: false, error: "Empty audio clip" }));
+              return;
+            }
+            writeFileSync(tmpFile, buf);
+            const scriptPath = resolve(process.cwd(), "scripts", "analyze-perform.py");
+            const proc = spawnSync("python", [scriptPath, tmpFile, mode, String(bpm), key], {
+              encoding: "utf8",
+              timeout: 45_000,
+              maxBuffer: 4 * 1024 * 1024,
+            });
+            try { unlinkSync(tmpFile); } catch { /* ignore */ }
+            if (proc.status !== 0) {
+              res.writeHead(500, { "Content-Type": "application/json" });
+              res.end(JSON.stringify({ ok: false, error: proc.stderr || proc.stdout || "analyze-perform failed" }));
+              return;
+            }
+            res.writeHead(200, { "Content-Type": "application/json" });
+            res.end(proc.stdout.trim() || JSON.stringify({ ok: false, error: "Empty analyzer response" }));
+          } catch (err) {
+            try { unlinkSync(tmpFile); } catch { /* ignore */ }
+            res.writeHead(500, { "Content-Type": "application/json" });
+            res.end(JSON.stringify({ ok: false, error: err instanceof Error ? err.message : String(err) }));
+          }
+        });
+      });
+
       // POST /api/yue2/fusion -> Upgrade 5: Agent-Callable Multi-Pass Beat-Locked DJ Fusion Engine
       server.middlewares.use("/api/yue2/fusion", (req: IncomingMessage, res: ServerResponse) => {
         res.setHeader("Access-Control-Allow-Origin", "*");

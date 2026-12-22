@@ -26,7 +26,26 @@ export interface SongSection {
   color?: string; // Optional accent hex for TV arrangement timeline
 }
 
+export interface SceneSnapshot extends CompactSessionPayload {
+  lyrics?: string[];
+  sampleUrls: string[];
+}
+
+export interface SceneSlot {
+  name: string;
+  snapshot?: SceneSnapshot;
+}
+
+export interface SessionFrame {
+  live: SceneSnapshot;
+  scenes: SceneSlot[];
+}
+
 export interface SessionState {
+  scenes: SceneSlot[];
+  queuedScene: SceneSlot | null;
+  undoStack: SessionFrame[];
+  redoStack: SessionFrame[];
   sessionId: string;
   songTitle: string; // e.g. "Midnight Chrome Disco"
   genre: string; // Completely open-ended: "disco", "liquid dnb", "afrobeats", "bossa nova", etc.

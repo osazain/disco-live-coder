@@ -24,7 +24,28 @@ export interface EvalResult {
   error?: string;
 }
 
+// Narrow view of @strudel/web's REPL, returned by initStrudel.
+type Hap = { part: { begin: number } };
+interface LivePattern {
+  filterHaps(test: (hap: Hap) => boolean): LivePattern;
+  late(cycles: number): LivePattern;
+  stack(...others: LivePattern[]): LivePattern;
+}
+interface Scheduler {
+  pattern: LivePattern;
+  lastEnd: number;
+  lastBegin: number;
+  lastTick: number;
+  cps: number;
+  latency: number;
+  getTime(): number;
+  setCps(value: number): void;
+}
+
 export interface LiveAudioEngine {
+  position(): number;
+  cancelScene(): void;
+  scheduleScene(code: string, bpm: number, restart: boolean, commit: () => void): Promise<void>;
   init(): Promise<void>;
   loadSampleUrls(urls: string[], forceReload?: boolean): Promise<void>;
   evaluateCode(code: string, bpm: number, resetBarClock?: boolean): Promise<EvalResult>;
@@ -219,7 +240,83 @@ export function createLiveAudioEngine(): LiveAudioEngine {
   let lastGoodCode = "";
   let prevLow = 0;
   let kickPulse = 0;
-  let startTimeMs = performance.now();
+  let scheduler: Scheduler | undefined;
+  let origin = 0;
+  let generation = 0;
+  let cancelPending: (() => void) | undefined;
+  let intercept: ((pattern: LivePattern) => LivePattern) | undefined;
+  let evaluations = Promise.resolve();
+
+  function position(): number {
+    const s = scheduler;
+    if (!playing || !s) return 0;
+    return s.lastBegin + (s.getTime() - s.lastTick - s.latency) * s.cps;
+  }
+
+  function cancelScene(): void {
+    generation++;
+    cancelPending?.();
+    cancelPending = undefined;
+  }
+
+  // Serialize the REPL's global transform scope, including asynchronous sample code.
+  function serialize<T>(run: () => Promise<T>): Promise<T> {
+    const task = evaluations.then(run);
+    evaluations = task.then(() => {}, () => {});
+    return task;
+  }
+
+  function scheduleScene(code: string, bpm: number, restart: boolean, commit: () => void): Promise<void> {
+    cancelScene();
+    const ticket = generation;
+    return serialize(async () => {
+      const s = scheduler;
+      if (!s || !playing || ticket !== generation) return;
+      const previous = s.pattern;
+      const previousCps = s.cps;
+      let prepared: LivePattern | undefined;
+      intercept = pattern => {
+        prepared = pattern;
+        return previous;
+      };
+      try {
+        // Do not let a scene's tempo command change the outgoing bar.
+        await strudel.evaluate(code.replace(/\bset(?:cpm|cps)\s*\([^)]*\)/gi, "") || "silence", false);
+      } finally {
+        intercept = undefined;
+        s.setCps(previousCps);
+      }
+      if (ticket !== generation || !playing) return;
+      if (!prepared) throw new Error("Scene did not compile");
+      // lastEnd includes the scheduler lookahead. Already dispatched notes cannot be recalled.
+      const bar = Math.ceil(s.lastEnd);
+      const start = restart ? bar : origin;
+      const next = prepared.late(start);
+      const { pure } = strudel as unknown as { pure(value: object): LivePattern };
+      const tempo = pure({ s: "sine", gain: 0, cps: bpm / 240 })
+        .filterHaps(h => Number(h.part.begin) === bar);
+      s.pattern = previous.filterHaps(h => h.part.begin < bar)
+        .stack(next.filterHaps(h => h.part.begin >= bar), tempo);
+
+      // Only UI/state publication waits for playback. Audio is already scheduled.
+      const timer = window.setInterval(() => {
+        if (position() < bar) return;
+        window.clearInterval(timer);
+        cancelPending = undefined;
+        s.pattern = next;
+        origin = start;
+        currentBpm = bpm;
+        lastGoodCode = code;
+        if (!code) stop();
+        commit();
+      }, 8);
+      cancelPending = () => {
+        window.clearInterval(timer);
+        s.pattern = previous;
+        s.setCps(previousCps);
+      };
+    });
+  }
   const spectrumBands: number[] = new Array<number>(24).fill(0);
   const loadedSampleUrls = new Set<string>(["github:tidalcycles/dirt-samples"]);
 
@@ -243,21 +340,23 @@ export function createLiveAudioEngine(): LiveAudioEngine {
 
     initPromise = (async () => {
       ensureMasterTap();
-    if (!initialized) {
-      await strudel.initStrudel({
-        prebake: async () => {
-          try {
-            await strudel.samples("github:tidalcycles/dirt-samples");
-          } catch (err) {
-            console.warn("[AudioEngine] dirt-samples preload skipped:", err);
-          }
-        },
-      });
-      if (typeof strudel.initAudio === "function") {
-        await strudel.initAudio().catch(() => {});
+      if (!initialized) {
+        const options = {
+          editPattern: (pattern: LivePattern) => intercept?.(pattern) ?? (origin ? pattern.late(origin) : pattern),
+          prebake: async () => {
+            try {
+              await strudel.samples("github:tidalcycles/dirt-samples");
+            } catch (err) {
+              console.warn("[AudioEngine] dirt-samples preload skipped:", err);
+            }
+          },
+        };
+        scheduler = (await strudel.initStrudel(options) as { scheduler: Scheduler }).scheduler;
+        if (typeof strudel.initAudio === "function") {
+          await strudel.initAudio().catch(() => {});
+        }
+        initialized = true;
       }
-      initialized = true;
-    }
 
       // Bind MasterBus onto Strudel's LIVE (non-closed) AudioContext
       let ctx: AudioContext | null = null;
@@ -388,11 +487,19 @@ export function createLiveAudioEngine(): LiveAudioEngine {
     return wav;
   }
 
-  async function evaluateCode(
+  function evaluateCode(code: string, bpm: number, resetBarClock = false): Promise<EvalResult> {
+    cancelScene();
+    const ticket = generation;
+    return serialize(() => evaluateNow(code, bpm, resetBarClock, ticket));
+  }
+
+  async function evaluateNow(
     code: string,
     bpm: number,
-    resetBarClock = false
+    resetBarClock: boolean,
+    ticket: number
   ): Promise<EvalResult> {
+    if (ticket !== generation) return { ok: false, rolledBack: false, error: "Superseded" };
     currentBpm = Math.min(200, Math.max(60, Math.round(bpm)));
     const trimmed = code.trim();
 
@@ -408,11 +515,16 @@ export function createLiveAudioEngine(): LiveAudioEngine {
     }
 
     try {
-      await strudel.evaluate(trimmed);
-      lastGoodCode = trimmed;
-      if (!playing || resetBarClock) {
-        startTimeMs = performance.now();
+      if (ticket !== generation) return { ok: false, rolledBack: false, error: "Superseded" };
+      if (!playing) origin = 0;
+      else if (resetBarClock) origin = Math.floor(position());
+      scheduler?.setCps(currentBpm / 240);
+      if (!await strudel.evaluate(trimmed)) throw new Error("Invalid Strudel code");
+      if (ticket !== generation && !playing) {
+        strudel.hush();
+        return { ok: false, rolledBack: false, error: "Superseded" };
       }
+      lastGoodCode = trimmed;
       playing = true;
       return { ok: true, rolledBack: false };
     } catch (err) {
@@ -431,6 +543,7 @@ export function createLiveAudioEngine(): LiveAudioEngine {
   }
 
   function stop(): void {
+    cancelScene();
     if (initialized) {
       try {
         strudel.hush();
@@ -459,9 +572,7 @@ export function createLiveAudioEngine(): LiveAudioEngine {
 
   function getMeterSnapshot(): AudioMeterSnapshot {
     const nowMs = performance.now();
-    const elapsedMs = nowMs - startTimeMs;
-    const beatMs = 60_000 / currentBpm;
-    const totalBeats = Math.max(0, elapsedMs / beatMs);
+    const totalBeats = Math.max(0, (position() - origin) * 4);
     const beatPhase = totalBeats % 1;
     const beatIndex = Math.floor(totalBeats) % 4;
     const currentBar = Math.floor(totalBeats / 4);
@@ -547,7 +658,7 @@ export function createLiveAudioEngine(): LiveAudioEngine {
   }
 
   return {
-    init,
+    init, position, scheduleScene, cancelScene,
     loadSampleUrls,
     evaluateCode,
     playStudioChime,

@@ -5,7 +5,7 @@ export type TvOverlayMode = "stream" | "code" | "cinema";
 
 export interface RemoteCommand {
   cmd: string;
-  value?: string | number;
+  value?: string | number | Record<string, unknown>;
   bars?: number;
   countInBars?: number;
 }

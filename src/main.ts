@@ -2,6 +2,7 @@ import "./style.css";
 import { createLiveAudioEngine } from "./audio/engine";
 import { createVocalRecorder } from "./audio/vocalRecorder";
 import {
+  encodeStereoWav,
   exportSessionToMidi,
   exportSessionToStrudelFile,
   slugifyFilename,
@@ -10,8 +11,11 @@ import {
 import { createLiveCoderClient } from "./gemini/client";
 import { GEMINI_DEFAULTS, USAGE_GUARDRAILS } from "./gemini/schema";
 import { LIVE_SCENE } from "./live/scene";
-import { applyLiveCodeResponse, createBlankSessionState } from "./state/reducer";
-import type { GeminiLiveCodeResponse } from "./types/session";
+import { parseCouchConductorCommand } from "./audio/yue2Superstudio";
+import { beginCapture } from "./audio/performCapture";
+import { createMidiInput } from "./audio/midiInput";
+import { applyLiveCodeResponse, createBlankSessionState, snapshot, saveScene, queueScene, commitScene, travelHistory } from "./state/reducer";
+import type { GeminiLiveCodeResponse, SessionState } from "./types/session";
 import { createHudController, type SavedFavorite } from "./ui/hud";
 import { createStageController } from "./visuals/stage";
 import {
@@ -115,12 +119,11 @@ let settings = loadSettings();
 let state = createBlankSessionState();
 let busy = false;
 let latestLiveScene: GeminiLiveCodeResponse = LIVE_SCENE;
-const historyStack: GeminiLiveCodeResponse[] = [];
-const redoStack: GeminiLiveCodeResponse[] = [];
 let favorites = loadFavorites();
 
 function snapshotCurrentAsResponse(summary = "Restored groove"): GeminiLiveCodeResponse {
   return {
+    ...snapshot(state),
     transcript: summary,
     intent: {
       action: "session.restore",
@@ -139,7 +142,7 @@ function snapshotCurrentAsResponse(summary = "Restored groove"): GeminiLiveCodeR
 }
 
 function syncHistoryHud(): void {
-  hud.setHistoryState(historyStack.length > 0, redoStack.length > 0);
+  hud.setHistoryState(state.undoStack.length > 0, state.redoStack.length > 0);
 }
 
 const audio = createLiveAudioEngine();
@@ -172,7 +175,7 @@ function handleRemoteCommand(command: RemoteCommand): void {
     }
     case "toggle-play": {
       if (audio.isPlaying()) {
-        audio.stop();
+        hush();
         tvBroadcaster.showToast("🔇 HUSHED", "Press PLAY / SPACE to resume", "#fbbf24");
         tvBroadcaster.broadcastRemoteState();
         hud.setStatus("Hushed from remote.");
@@ -259,6 +262,52 @@ function handleRemoteCommand(command: RemoteCommand): void {
       handleExportMidi();
       break;
     }
+    case "merge-clip": {
+      const payload = typeof command.value === "object" && command.value ? command.value : null;
+      const clip = typeof payload?.clip === "string" ? payload.clip : (typeof command.value === "string" ? command.value : "");
+      const mode = typeof payload?.mode === "string" ? payload.mode : "perform";
+      const summary = typeof payload?.summary === "string" ? payload.summary : clip.slice(0, 42);
+      if (clip) {
+        mergeClip(clip);
+        const icon = mode === "beatbox" ? "🥁" : "🎤";
+        const label = mode === "beatbox" ? "PHONE BEATBOX QUEUED" : "PHONE HUM QUEUED";
+        tvBroadcaster.showToast(`${icon} ${label}`, `${summary} (lands next bar)`, "#34d399");
+        stage.setLiveTypography({
+          songTitle: label,
+          genre: state.genre,
+          bpm: state.bpm,
+          sections: state.sections,
+          lyrics: [summary],
+          lastSummary: summary,
+        });
+        hud.setStatus(`${icon} Queued phone ${mode}: ${summary}`);
+      }
+      break;
+    }
+    case "scene": {
+      const name = typeof command.value === "string" ? command.value.trim().toLowerCase() : "";
+      if (name) {
+        const next = queueScene(state, name);
+        if (next === state) {
+          tvBroadcaster.showToast(`⚠ SCENE EMPTY: ${name.toUpperCase()}`, "Tap Save first", "#fbbf24");
+          hud.setStatus(`Empty scene ${name}. Tap Save first.`, "warn");
+        } else {
+          void launch(next, true);
+          tvBroadcaster.showToast(`🎛 SCENE QUEUED: ${name.toUpperCase()}`, "Landing on next bar", "#00e5ff");
+        }
+      }
+      break;
+    }
+    case "save-scene": {
+      const name = typeof command.value === "string" ? command.value.trim().toLowerCase() : "drop";
+      if (name) {
+        state = saveScene(state, name);
+        syncHistoryHud();
+        tvBroadcaster.showToast(`💾 SAVED SCENE: ${name.toUpperCase()}`, "Instant recall from Phone or TV", "#fbbf24");
+        hud.setStatus(`Saved scene ${name}`);
+      }
+      break;
+    }
     default:
       break;
   }
@@ -293,18 +342,15 @@ async function applyResponse(
   response: GeminiLiveCodeResponse,
   eventType: "voice.prompt" | "text.prompt" | "audio.swap",
   sourceOverride?: "gemini" | "local" | "system",
-  recordHistory = true
+  target = applyLiveCodeResponse(state, response),
+  scheduled = false
 ): Promise<void> {
-  if (recordHistory && (state.strudelCode || state.visualCode)) {
-    historyStack.push(snapshotCurrentAsResponse(state.lastSummary || state.genre));
-    if (historyStack.length > 20) historyStack.shift();
-    redoStack.length = 0;
-    syncHistoryHud();
-  }
-
+  if (!scheduled && state.queuedScene && !target.queuedScene) audio.cancelScene();
+  const playback = transportVersion;
   const prevRevision = state.revision;
   const prevVisualRevision = state.visualRevision;
-  state = applyLiveCodeResponse(state, response);
+  state = target;
+  syncHistoryHud();
   tvBroadcaster.setSession(state);
   hud.renderSession(state);
   hud.renderUsage(client.getUsageStats(), client.hasApiKey());
@@ -353,9 +399,10 @@ async function applyResponse(
   }
 
   // Hot-swap live Strudel audio code if updated
-  if (state.revision !== prevRevision || response.intent.action === "compose.clear") {
+  if (!scheduled && (state.revision !== prevRevision || response.intent.action === "compose.clear")) {
     if (state.sampleUrls.length > 0) {
       await audio.loadSampleUrls(state.sampleUrls);
+      if (playback !== transportVersion || state.revision !== target.revision) return;
     }
     const resetClock = state.sections.length > 0 && response.sections !== undefined;
     const evalResult = await audio.evaluateCode(state.strudelCode, state.bpm, resetClock);
@@ -381,15 +428,132 @@ async function applyResponse(
   }
 }
 
+let transportVersion = 0;
+function hush() {
+  transportVersion++;
+  audio.stop();
+  state = { ...state, queuedScene: null };
+  midi.cancel();
+  tvBroadcaster.broadcastRemoteState();
+}
+
+function routeLocal(text: string, event: "voice.prompt" | "text.prompt"): boolean {
+  const action = parseCouchConductorCommand(text, state.bpm);
+  const edit = (strudelCode: string, bpm = state.bpm) => {
+    void applyResponse({ transcript: text, intent: { action: action.type }, strudelCode, bpm }, event, "local");
+  };
+  switch (action.type) {
+    case "undo": void handleUndo(); break;
+    case "redo": void handleRedo(); break;
+    case "hush": hush(); hud.setStatus("Hushed"); break;
+    case "play":
+      if (!audio.isPlaying() && state.strudelCode) void audio.evaluateCode(state.strudelCode, state.bpm);
+      else if (!state.strudelCode) hud.setStatus("No pattern yet");
+      break;
+    case "save_scene":
+      state = saveScene(state, action.name);
+      syncHistoryHud();
+      hud.setStatus("Saved scene " + action.name);
+      break;
+    case "scene": {
+      const next = queueScene(state, action.name);
+      if (next === state) hud.setStatus("Empty scene. Use save as <name> first.", "warn");
+      else void launch(next, true);
+      break;
+    }
+    case "set_bpm":
+    case "nudge_bpm": {
+      const bpm = Math.min(200, Math.max(60, action.type === "set_bpm" ? action.bpm : state.bpm + action.delta));
+      const code = state.strudelCode.replace(/\bset(?:cpm|cps)\s*\([^)]*\)/gi, "");
+      edit(code.trim() ? `setcpm(${bpm}/4)\n${code.trim()}` : "", bpm);
+      break;
+    }
+    case "mute_layer": {
+      if (!state.strudelCode) { hud.setStatus("No layers yet"); break; }
+      // Filter resolved Strudel events so nested arrangements and named patterns survive.
+      const test = {
+        bass: "/bass|sub/i.test(v.s) || Number(v.note) < 48 || /^[a-g][#b]?[012]$/i.test(v.note)",
+        drums: "/^(bd|sd|hh|oh|cp|kick|snare|hat|drum|perc|rim|tom|crash)/i.test(v.s)",
+        vocals: "/vox|vocal|voice/i.test(v.s)",
+        chords: "/chord|piano|pad|keys/i.test(v.s) || v.chord != null",
+      }[action.layer];
+      const until = action.bars ? `Number(h.part.begin) >= ${Math.ceil(audio.position()) + action.bars} || ` : "";
+      edit(`all(p => p.filterHaps(h => { const v = h.value; return ${until}!(${test}); }))\n${state.strudelCode}`);
+      break;
+    }
+    case "record_vocals": void handleTimedVocalRecord(Math.min(32, Math.max(1, action.bars)), 1); break;
+    default: return false;
+  }
+  return true;
+}
+
+async function launch(next: SessionState, restart: boolean) {
+  const queued = next.queuedScene;
+  const scene = queued?.snapshot;
+  if (!scene) return;
+  audio.cancelScene();
+  state = next;
+  hud.setStatus("Queued " + queued.name);
+  const publish = (scheduled: boolean) => {
+    if (state.queuedScene !== queued) return;
+    const target = commitScene(state);
+    void applyResponse({ transcript: queued.name, intent: { action: "scene" }, strudelCode: scene.strudelCode },
+      "audio.swap", "local", target, scheduled);
+  };
+  if (!audio.isPlaying()) return publish(false);
+  try {
+    if (scene.sampleUrls.length) await audio.loadSampleUrls(scene.sampleUrls);
+    if (state.queuedScene !== queued) return;
+    await audio.scheduleScene(scene.strudelCode, scene.bpm, restart, () => publish(true));
+  } catch {
+    if (state.queuedScene !== queued) return;
+    state = { ...state, queuedScene: null };
+    hud.setStatus("Could not queue scene. Previous groove retained.", "warn");
+  }
+}
+
+function mergeClip(clip: string) {
+  if (!clip) { hud.setStatus("No notes or hits detected"); return; }
+  const base = state.queuedScene?.snapshot ?? snapshot(state);
+  const strudelCode = base.strudelCode
+    ? `all(p => stack(p, ${clip}))\n${base.strudelCode}`
+    : `setcpm(${base.bpm}/4)\n${clip}`;
+  const queuedScene = { name: "Live take", snapshot: { ...base, strudelCode } };
+  void launch({ ...state, queuedScene }, !!state.queuedScene && state.queuedScene.name !== "Live take");
+}
+
+async function transcribeLocally(clip: RecordedClip): Promise<string> {
+  try {
+    const decoder = new OfflineAudioContext(1, 1, 16000);
+    const buffer = await decoder.decodeAudioData(await clip.blob.arrayBuffer());
+    const mono = [buffer.getChannelData(0)];
+    const body = encodeStereoWav(mono, mono, buffer.sampleRate);
+    const result = await fetch("/api/couch/transcribe", {
+      method: "POST", body: body.buffer as ArrayBuffer, headers: { "Content-Type": "audio/wav" },
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!result.ok) return "";
+    const data = await result.json();
+    const text = data.text ?? data.transcript ?? data;
+    return typeof text === "string" ? text.trim() : "";
+  } catch { return ""; }
+}
+
 async function handleClip(clip: RecordedClip): Promise<void> {
+  hud.setStatus("Listening for local commands…");
+  const started = transportVersion;
+  const transcript = await transcribeLocally(clip);
+  if (started !== transportVersion) return;
+  if (transcript && routeLocal(transcript, "voice.prompt")) return;
   if (busy) {
     hud.setStatus("Still cooking previous request — skipping overlapping clip.", "warn");
     return;
   }
   busy = true;
-  hud.setStatus(`Sending ${clip.durationSec.toFixed(1)}s clip to Helium...`);
   try {
+    const playback = transportVersion;
     const response = await client.sendAudioClip(clip, state);
+    if (playback !== transportVersion) return;
     await applyResponse(response, "voice.prompt");
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
@@ -406,6 +570,7 @@ async function handleClip(clip: RecordedClip): Promise<void> {
 }
 
 async function handleText(text: string): Promise<void> {
+  if (routeLocal(text, "text.prompt")) return;
   if (busy) {
     hud.setStatus("Still cooking previous request...", "warn");
     return;
@@ -413,7 +578,9 @@ async function handleText(text: string): Promise<void> {
   busy = true;
   hud.setStatus(client.hasApiKey() ? "Helium is cooking..." : "Running Local Demo command...");
   try {
+    const playback = transportVersion;
     const response = await client.sendTextPrompt(text, state);
+    if (playback !== transportVersion) return;
     await applyResponse(response, "text.prompt");
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
@@ -462,29 +629,55 @@ const voice = createVoiceCapture({
 });
 voice.setSensitivity(settings.sensitivity);
 
-async function handleUndo(): Promise<void> {
-  const prev = historyStack.pop();
-  if (!prev) {
-    hud.setStatus("Nothing to undo yet.", "warn");
-    return;
-  }
-  redoStack.push(snapshotCurrentAsResponse(state.lastSummary || state.genre));
-  syncHistoryHud();
-  await applyResponse(prev, "audio.swap", "local", false);
-  tvBroadcaster.showToast("↩ UNDO GROOVE", `${state.genre} · ${state.bpm} BPM`, "#fbbf24");
+async function historyEdit(direction: "undo" | "redo") {
+  const target = travelHistory(state, direction);
+  if (target === state) return hud.setStatus("Nothing to " + direction, "warn");
+  await applyResponse({ transcript: direction, intent: { action: direction }, strudelCode: target.strudelCode },
+    "audio.swap", "local", target);
+  tvBroadcaster.showToast(direction.toUpperCase(), target.genre, "#fbbf24");
 }
+const handleUndo = () => historyEdit("undo");
+const handleRedo = () => historyEdit("redo");
 
-async function handleRedo(): Promise<void> {
-  const next = redoStack.pop();
-  if (!next) {
-    hud.setStatus("Nothing to redo.", "warn");
-    return;
-  }
-  historyStack.push(snapshotCurrentAsResponse(state.lastSummary || state.genre));
-  syncHistoryHud();
-  await applyResponse(next, "audio.swap", "local", false);
-  tvBroadcaster.showToast("↪ REDO GROOVE", `${state.genre} · ${state.bpm} BPM`, "#34d399");
+// Free-running grid for the blank canvas, Strudel's audio clock during playback.
+let idleStart = 0;
+function position() {
+  return audio.isPlaying() ? audio.position() : (performance.now() - idleStart) * state.bpm / 240000;
 }
+const midi = createMidiInput(position, msg => hud.setStatus(msg), mergeClip);
+const piano = "awsedftgyujkolp";
+let held: { key: string; finish: () => void } | undefined;
+window.addEventListener("keydown", e => {
+  if (e.repeat || e.isComposing || e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented) return;
+  const target = e.target as HTMLElement | null;
+  if (target?.isContentEditable || target?.closest("input,textarea,select,[role=textbox]")) return;
+  const key = e.key.toLowerCase();
+  if (held) return;
+  if (key === "m") {
+    idleStart = performance.now();
+    midi.arm();
+  } else if (key === "h" || key === "b") {
+    if (voice.isRecording() && !voice.isCouchModeActive()) return;
+    const resume = voice.isCouchModeActive();
+    if (resume) voice.stopCouchMode();
+    midi.cancel();
+    idleStart = performance.now();
+    const playback = transportVersion;
+    const finish = beginCapture(key === "h", state.key, position, msg => hud.setStatus(msg), clip => {
+      if (playback === transportVersion) mergeClip(clip);
+    });
+    held = { key, finish: () => {
+      finish();
+      if (resume) void voice.startCouchMode();
+    } };
+  } else if (key.length === 1 && piano.includes(key)) midi.hit(60 + piano.indexOf(key));
+});
+function release() {
+  held?.finish();
+  held = undefined;
+}
+window.addEventListener("keyup", e => { if (e.key.toLowerCase() === held?.key) release(); });
+window.addEventListener("blur", release);
 
 function handleSaveFavorite(): void {
   if (!state.strudelCode) {
@@ -736,6 +929,7 @@ hud.mount(hudRoot, settings, {
     }
   },
   onPushToTalkStart: () => {
+    if (held) return;
     void audio.init();
     void voice.startPushToTalk();
   },
@@ -743,7 +937,7 @@ hud.mount(hudRoot, settings, {
     void voice.stopPushToTalk();
   },
   onStopAudio: () => {
-    audio.stop();
+    hush();
     tvBroadcaster.showToast("🔇 HUSHED", "Audio paused", "#fbbf24");
     tvBroadcaster.broadcastRemoteState();
     hud.setStatus("Hushed audio.");
@@ -774,7 +968,7 @@ syncHistoryHud();
 
 // Apply initial scene visuals + HUD immediately; defer audio eval until armed/gesture
 if (LIVE_SCENE.strudelCode || LIVE_SCENE.visualCode) {
-  state = applyLiveCodeResponse(state, LIVE_SCENE);
+  state = applyLiveCodeResponse(state, LIVE_SCENE, false);
   tvBroadcaster.setSession(state);
   hud.renderSession(state);
   hud.renderUsage(client.getUsageStats(), client.hasApiKey());

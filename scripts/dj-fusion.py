@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import json
 import math
+import re
 import os
 import subprocess
 import sys
@@ -104,6 +105,116 @@ def butter_filter(x: np.ndarray, cutoff, btype: str, order: int = 4) -> np.ndarr
     return out
 
 
+PITCHES = "C C# D D# E F F# G G# A A# B".split()
+# Krumhansl-Schmuckler profiles, indexed from the tonic.
+PROFILES = np.array([
+    [6.35, 2.23, 3.48, 2.33, 4.38, 4.09, 2.52, 5.19, 2.39, 3.66, 2.29, 2.88],
+    [6.33, 2.68, 3.52, 5.38, 2.60, 3.53, 2.54, 4.75, 3.98, 2.69, 3.34, 3.17],
+])
+PROFILES -= PROFILES.mean(axis=1, keepdims=True)
+PROFILES /= np.linalg.norm(PROFILES, axis=1, keepdims=True)
+
+
+def tonic(key):
+    match = re.fullmatch(r"([A-G])([#b]?)\s*(?:maj(?:or)?|min(?:or)?|m)?",
+                         str(key).strip().replace("♭", "b").replace("♯", "#"), re.I)
+    if not match:
+        return None
+    return (PITCHES.index(match[1].upper()) + {"#": 1, "b": -1}.get(match[2], 0)) % 12
+
+
+def chromagram(x):
+    # Short batches keep memory independent of track duration. Only spectral peaks vote.
+    size, hop = 8192, 4096
+    mono = x.mean(axis=1)
+    window = np.hanning(size).astype(np.float32)
+    frames = np.lib.stride_tricks.sliding_window_view(np.pad(mono, size // 2), size)[::hop]
+    chroma = np.zeros((len(frames), 12))
+    for i in range(0, len(frames), 128):
+        mag = np.abs(np.fft.rfft(frames[i:i+128] * window, n=size * 2))
+        peaks = (mag[:, 1:-1] > mag[:, :-2]) & (mag[:, 1:-1] >= mag[:, 2:])
+        rows, bins = np.where(peaks & (mag[:, 1:-1] > 0.06 * mag.max(axis=1, keepdims=True)))
+        bins += 1
+        hz = bins * SR / (2 * size)
+        keep = (hz >= 55) & (hz <= 2600)
+        notes = np.rint(69 + 12 * np.log2(hz[keep] / 440)).astype(int)
+        np.add.at(chroma, (rows[keep] + i, notes % 12), mag[rows[keep], bins[keep]])
+    return chroma, hop
+
+
+def detect_key(chroma):
+    energy = chroma.sum(axis=0)
+    centered = energy - energy.mean()
+    norm = np.linalg.norm(centered)
+    if norm < 1e-6 or norm < 0.08 * energy.sum():
+        return None
+    scores = np.array([np.roll(PROFILES, n, axis=1) @ centered / norm for n in range(12)])
+    root, mode = np.unravel_index(scores.argmax(), scores.shape)
+    if scores[root, mode] < 0.5:
+        return None
+    return PITCHES[root] + (" minor" if mode else " major")
+
+
+def chord(energy, shift):
+    if energy.max() < 1e-6:
+        return None
+    candidates = []
+    for root in range(12):
+        for third, suffix in [(4, ""), (3, "m")]:
+            triad = energy[[root, (root + third) % 12, (root + 7) % 12]]
+            if triad.min() > 0.12 * energy.max() and triad.sum() > 0.55 * energy.sum():
+                candidates.append((triad.sum(), PITCHES[(root + shift) % 12] + suffix))
+    return max(candidates)[1] if candidates else None
+
+
+def pitch_shift(x, shift):
+    if not shift:
+        return x
+    ratio = 2 ** (shift / 12)
+    rate = round(SR * ratio)
+    effect = f"asetrate={rate},aresample={SR},atempo={SR/rate:.9f}"
+    raw = subprocess.check_output([
+        "ffmpeg", "-v", "error", "-f", "f32le", "-ar", str(SR), "-ac", "2", "-i", "pipe:0",
+        "-af", f"{effect},apad=whole_len={len(x)},atrim=end_sample={len(x)}", "-f", "f32le", "pipe:1",
+    ], input=x.astype("<f4", copy=False).tobytes())
+    return np.frombuffer(raw, dtype="<f4").reshape(len(x), 2).copy()
+
+
+def downbeat(x, bar, minimum):
+    # Estimate 4/4 phase by folding repeated low-frequency attacks onto one bar.
+    low = butter_filter(x[:minimum + 12 * bar], 175, "lowpass").mean(axis=1)
+    hop = SR // 200
+    rms = np.sqrt(np.mean(low[:len(low)//hop*hop].reshape(-1, hop) ** 2, axis=1))
+    onset = np.maximum(0, np.diff(rms, prepend=0))
+    indices = np.arange(len(onset)) * hop
+    valid = indices >= minimum
+    if not valid.any() or onset[valid].max() < 1e-4:
+        return None
+    phases = ((indices[valid] - minimum) % bar * 192 // bar)
+    weights = np.bincount(phases, weights=onset[valid], minlength=192)
+    return int(minimum + np.argmax(weights) * bar // 192)
+
+
+def harmonic_lock(x, key, bar, bars, min_sec):
+    chroma, hop = chromagram(x)
+    detected = detect_key(chroma)
+    source, target = tonic(detected), tonic(key)
+    delta = (target - source + 6) % 12 - 6 if None not in (source, target) else 0
+    shift = delta if 1 <= abs(delta) <= 4 else 0
+    start = downbeat(x, bar, int(min_sec * SR))
+    if start is None:
+        start = find_strong_start(x, min_sec)
+    start = min(start, len(x) - 1)
+    chords = []
+    for i in range(bars):
+        locations = (start + i * bar + np.arange(0, bar, hop)) % len(x)
+        chords.append(chord(chroma[locations // hop].sum(axis=0), shift))
+    return pitch_shift(x, shift), start, {
+        "detectedKey": detected, "semitoneShift": shift,
+        "downbeatSec": round(start / SR, 4), "chords": chords,
+    }
+
+
 def hpf_sweep(x: np.ndarray, f_start: float = 60.0, f_end: float = 1500.0) -> np.ndarray:
     n = len(x)
     out = np.zeros_like(x)
@@ -121,7 +232,7 @@ def hpf_sweep(x: np.ndarray, f_start: float = 60.0, f_end: float = 1500.0) -> np
 
 
 def synth_riser(dur_sec: float, gain: float = 0.28) -> np.ndarray:
-    n = int(dur_sec * SR)
+    n = round(dur_sec * SR)
     t = np.linspace(0.0, dur_sec, n, dtype=np.float32)
     rng = np.random.default_rng(42)
     noise = rng.standard_normal((n, 2)).astype(np.float32)
@@ -138,7 +249,7 @@ def synth_riser(dur_sec: float, gain: float = 0.28) -> np.ndarray:
 
 def synth_snare_roll(beat_sec: float, gain: float = 0.42) -> np.ndarray:
     dur_sec = beat_sec * 8.0
-    n = int(dur_sec * SR)
+    n = round(dur_sec * SR)
     out = np.zeros((n, 2), dtype=np.float32)
     rng = np.random.default_rng(909)
     hits = []
@@ -165,7 +276,7 @@ def synth_snare_roll(beat_sec: float, gain: float = 0.42) -> np.ndarray:
 
 
 def synth_sub_impact(dur_sec: float = 1.5, gain: float = 0.60) -> np.ndarray:
-    n = int(dur_sec * SR)
+    n = round(dur_sec * SR)
     t = np.linspace(0.0, dur_sec, n, dtype=np.float32)
     freq = 43.65 + 65.0 * np.exp(-t * 9.0)
     phase = 2.0 * math.pi * np.cumsum(freq) / SR
@@ -277,6 +388,7 @@ def run_fusion(recipe: dict) -> dict:
     movements = recipe["movements"]
     stems: list[np.ndarray] = []
     starts: list[int] = []
+    analysis = []
 
     for idx, mov in enumerate(movements):
         if mov.get("wavPath") and Path(mov["wavPath"]).exists():
@@ -286,8 +398,13 @@ def run_fusion(recipe: dict) -> dict:
             if not wav_path.exists():
                 synth_via_yue_server(yue_url, mov, wav_path)
         arr = detect_bpm_and_stretch(wav_path, bpm)
+        arr, start, info = harmonic_lock(
+            arr, recipe.get("key"), bar, int(mov.get("bars", 16)),
+            max(0, float(mov.get("entryMinSec", 0.5 if idx == 0 else 1.5))),
+        )
         stems.append(arr)
-        starts.append(find_strong_start(arr, float(mov.get("entryMinSec", 0.5 if idx == 0 else 1.5)), 8.0))
+        starts.append(start)
+        analysis.append(info)
 
     acts: list[np.ndarray] = []
     timeline: list[dict] = []
@@ -304,8 +421,8 @@ def run_fusion(recipe: dict) -> dict:
             if trans_in == "hpf_snare_roll" and len(prev) >= 2 * bar:
                 tlen = 2 * bar
                 prev[-tlen:] = hpf_sweep(prev[-tlen:], 60.0, 1600.0) * 0.92
-                prev[-tlen:] += synth_riser(2 * bar_sec, 0.30)[:tlen]
-                prev[-tlen:] += synth_snare_roll(beat_sec, 0.44)[:tlen]
+                prev[-tlen:] += synth_riser(2 * bar / SR, 0.30)[:tlen]
+                prev[-tlen:] += synth_snare_roll(bar / (4 * SR), 0.44)[:tlen]
                 gap = beat // 2
                 prev[-gap:] *= np.linspace(1.0, 0.05, gap, dtype=np.float32)[:, None]
                 imp = synth_sub_impact(1.4, 0.52)
@@ -313,7 +430,7 @@ def run_fusion(recipe: dict) -> dict:
             elif trans_in == "tape_stop" and len(prev) >= 2 * beat:
                 prev[-2 * beat:] = vinyl_tape_stop(prev[-2 * beat:])
             elif trans_in == "fakeout_drop" and len(prev) >= 2 * bar:
-                prev[-2 * bar:] += synth_riser(2 * bar_sec, 0.32)[:2 * bar]
+                prev[-2 * bar:] += synth_riser(2 * bar / SR, 0.32)[:2 * bar]
                 echo_src = prev[-2 * beat:-beat].copy()
                 echo_tail = simple_plate_reverb(
                     np.concatenate([echo_src, np.zeros((beat, 2), dtype=np.float32)]), decay=0.75, wet=0.85
@@ -322,7 +439,7 @@ def run_fusion(recipe: dict) -> dict:
                 imp = synth_sub_impact(1.6, 0.68)
                 act[:len(imp)] += imp
             elif trans_in == "riser_cut" and len(prev) >= bar:
-                prev[-bar:] += synth_riser(bar_sec, 0.26)[:bar]
+                prev[-bar:] += synth_riser(bar / SR, 0.26)[:bar]
 
         acts.append(act)
         timeline.append({
@@ -331,6 +448,7 @@ def run_fusion(recipe: dict) -> dict:
             "startSec": round(cursor_sec, 3),
             "durationSec": round(len(act) / SR, 3),
             "transitionIn": trans_in,
+            **analysis[idx],
         })
         cursor_sec += len(act) / SR
 

@@ -195,6 +195,32 @@
     </div>
 
     <div class="card">
+      <div class="section-label">Perform from Phone (Works on HTTP &amp; HTTPS)</div>
+      <div class="grid-2" style="margin-bottom: 8px;">
+        <button class="primary" id="btn-hum">🎤 Hum Melody</button>
+        <button class="primary" id="btn-beatbox">🥁 Beatbox Drums</button>
+      </div>
+      <div id="perform-status" style="font-size: 11px; color: #cbd5e1; min-height: 16px;">
+        Tap Hum or Beatbox — auto-quantizes to active key &amp; BPM on next bar!
+      </div>
+      <input type="file" id="phone-mic-input" accept="audio/*" capture="microphone" style="display:none;" />
+    </div>
+
+    <div class="card">
+      <div class="section-label">Bar-Quantized Scenes</div>
+      <div class="grid-4" style="margin-bottom: 8px;">
+        <button class="scene-btn" data-scene="intro">Intro</button>
+        <button class="scene-btn" data-scene="verse">Verse</button>
+        <button class="scene-btn" data-scene="drop">Drop</button>
+        <button class="scene-btn" data-scene="breakdown">Break</button>
+      </div>
+      <div class="grid-2">
+        <button id="btn-save-drop">💾 Save → Drop</button>
+        <button id="btn-save-break">💾 Save → Break</button>
+      </div>
+    </div>
+
+    <div class="card">
       <div class="section-label">Samsung TV Overlay Mode</div>
       <div class="grid-3">
         <button class="ov-btn active" data-ov="stream">JSON_STREAM</button>
@@ -246,6 +272,14 @@
         var toastEl = document.getElementById("toast");
         var volSlider = document.getElementById("vol-slider");
         var volVal = document.getElementById("vol-val");
+        var performStatus = document.getElementById("perform-status");
+        var phoneMicInput = document.getElementById("phone-mic-input");
+        var liveBpm = 128;
+        var liveKey = "C minor";
+        var pendingPerformMode = "hum";
+        var activeRecorder = null;
+        var activeStream = null;
+        var activeChunks = [];
 
         function flash(msg) {
           toastEl.textContent = msg;
@@ -281,6 +315,8 @@
           try {
             var msg = JSON.parse(ev.data);
             if (msg.type === "studio-state") {
+              if (typeof msg.bpm === "number" && msg.bpm > 0) liveBpm = msg.bpm;
+              if (typeof msg.key === "string" && msg.key) liveKey = msg.key;
               nowGenre.textContent =
                 (msg.songTitle || msg.genre || "Studio") + " · " + (msg.bpm || "--") + " BPM";
               nowMeta.textContent =
@@ -304,6 +340,100 @@
             }
           } catch (e) {}
         };
+
+        async function uploadAndAnalyzePerform(blob, mode) {
+          performStatus.textContent = "Analyzing " + mode + " (" + liveBpm + " BPM · " + liveKey + ")...";
+          try {
+            var q = "/api/perform/analyze?mode=" + encodeURIComponent(mode) +
+              "&bpm=" + encodeURIComponent(String(liveBpm)) +
+              "&key=" + encodeURIComponent(liveKey);
+            var r = await fetch(q, {
+              method: "POST",
+              headers: { "Content-Type": blob.type || "application/octet-stream" },
+              body: blob,
+            });
+            var data = await r.json();
+            if (!data.ok || !data.clip) {
+              performStatus.textContent = data.error || "Could not detect " + mode + " — try again closer to mic.";
+              flash("Try again closer to mic");
+              return;
+            }
+            sendCmd("merge-clip", { clip: data.clip, mode: mode, summary: data.summary });
+            performStatus.textContent = "✓ Queued next bar (" + mode + "): " + data.summary;
+            flash("Queued " + mode + ": " + data.summary);
+          } catch (err) {
+            performStatus.textContent = "Upload failed — check LAN connection.";
+          }
+        }
+
+        function triggerPhonePerform(mode, btn) {
+          // If already recording live via MediaRecorder, stop & analyze!
+          if (activeRecorder && activeRecorder.state === "recording") {
+            activeRecorder.stop();
+            return;
+          }
+          pendingPerformMode = mode;
+          // Secure context (HTTPS / localhost): instant 1-tap live MediaRecorder!
+          if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia && typeof MediaRecorder !== "undefined") {
+            navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, autoGainControl: true } })
+              .then(function (stream) {
+                activeStream = stream;
+                activeChunks = [];
+                activeRecorder = new MediaRecorder(stream);
+                btn.classList.add("active");
+                btn.textContent = mode === "hum" ? "■ Stop & Loop Hum" : "■ Stop & Loop Beatbox";
+                performStatus.textContent = (mode === "hum" ? "🎤 Humming live..." : "🥁 Beatboxing live...") + " tap again to loop!";
+                activeRecorder.ondataavailable = function (e) {
+                  if (e.data && e.data.size > 0) activeChunks.push(e.data);
+                };
+                activeRecorder.onstop = function () {
+                  btn.classList.remove("active");
+                  btn.textContent = mode === "hum" ? "🎤 Hum Melody" : "🥁 Beatbox Drums";
+                  if (activeStream) activeStream.getTracks().forEach(function (t) { t.stop(); });
+                  activeStream = null;
+                  var blob = new Blob(activeChunks, { type: activeRecorder.mimeType || "audio/webm" });
+                  activeRecorder = null;
+                  void uploadAndAnalyzePerform(blob, mode);
+                };
+                activeRecorder.start();
+              })
+              .catch(function () {
+                // Fallback to native OS phone mic capture (works even over plain HTTP!)
+                phoneMicInput.value = "";
+                phoneMicInput.click();
+              });
+          } else {
+            // Plain LAN HTTP on iOS/Android: native OS mic capture works with zero SSL!
+            phoneMicInput.value = "";
+            phoneMicInput.click();
+          }
+        }
+
+        phoneMicInput.addEventListener("change", function () {
+          var file = phoneMicInput.files && phoneMicInput.files[0];
+          if (file) void uploadAndAnalyzePerform(file, pendingPerformMode);
+        });
+
+        var humBtn = document.getElementById("btn-hum");
+        var beatboxBtn = document.getElementById("btn-beatbox");
+        humBtn.addEventListener("click", function () { triggerPhonePerform("hum", humBtn); });
+        beatboxBtn.addEventListener("click", function () { triggerPhonePerform("beatbox", beatboxBtn); });
+
+        document.querySelectorAll(".scene-btn").forEach(function (btn) {
+          btn.addEventListener("click", function () {
+            var sc = btn.getAttribute("data-scene");
+            sendCmd("scene", sc);
+            flash("Queued scene: " + sc.toUpperCase());
+          });
+        });
+        document.getElementById("btn-save-drop").addEventListener("click", function () {
+          sendCmd("save-scene", "drop");
+          flash("Saved current groove → DROP");
+        });
+        document.getElementById("btn-save-break").addEventListener("click", function () {
+          sendCmd("save-scene", "breakdown");
+          flash("Saved current groove → BREAKDOWN");
+        });
 
         document.getElementById("btn-play").addEventListener("click", function () {
           sendCmd("toggle-play");

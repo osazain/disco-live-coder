@@ -12,6 +12,15 @@ When the user talks to you during a jam session (e.g., *"give me a dark late-nig
 2. **Vite HMR hot-swaps your edit in ~50ms** straight to the studio & TV without reloading or killing the WebRTC stream.
 3. Make **one fast edit** per turn and reply in 1–2 concise lines so the creative flow stays effortless.
 
+### Local performance controls
+
+- Set `STUDIO_ORIGIN` to your running studio URL for the shell examples below.
+- Type or speak `save as breakdown`, `scene 2`, `undo`, `redo`, `128 bpm`, `mute bass`, `play` or `hush`. Local Whisper supplies voice transcripts. Unrecognized or unavailable transcription falls back to the configured composition client.
+- Reducer API `saveScene`, `queueScene`, `commitScene`, `travelHistory`. Slots 1–4 are intro, verse, drop and breakdown. Custom names append. The last queued snapshot wins at the next unscheduled Strudel bar. Stopped sessions load immediately. History holds 20 edits in memory.
+- Outside text fields, hold **H** to hum in the session scale or **B** to beatbox. Release to layer a 16-step loop. **M** arms one bar of count-in then one bar of MIDI note onsets or computer keys `AWSEDFTGYUJKOLP` (chromatic from C4).
+- `POST /api/yue2/fusion` estimates each movement’s key and downbeat, then shifts roots by at most four semitones without changing tempo or converting major to minor. Timeline fields include `detectedKey`, `semitoneShift`, `downbeatSec` and per-bar `chords`. Uncertain harmony may be null.
+- See `.agents/skills/symbolic-midi-and-theory/` for pitch spelling and MIDI clips, and `.agents/skills/audio-harmonic-analysis/` for chroma and chord matching. Keep runtime DSP dependency-free in the browser.
+
 ### Natural-Speak → Producer-Speak Translation
 Translate casual vibes into real studio craft:
 - **"Make it a full song / add a drop / build it up"** → Use Strudel's `arrange([4, intro], [8, verse], [4, build], [8, drop], [4, outro])` AND set `sections: [{ name: "INTRO", bars: 4 }, ...]` so the TV renders the live **Song Arrangement Timeline Bar** and the **DAW MIDI export (`.mid`)** embeds real section markers for Ableton / FL Studio / Logic Pro!
@@ -25,7 +34,7 @@ Translate casual vibes into real studio craft:
 When the user says **"I want to record vocals for 4 bars / count me in / record my singing right now"**:
 1. **Trigger a hands-free BPM-synced count-in + exact N-bar recording** directly on the studio & TV via HTTP POST (no button press needed!):
    ```bash
-   curl -s -X POST http://localhost:5173/api/rtc/send -H "Content-Type: application/json" -d '{"to":"studio","type":"tv-cmd","cmd":"record-vocal-bars","bars":4,"countInBars":1}'
+   curl -s -X POST ${STUDIO_ORIGIN}/api/rtc/send -H "Content-Type: application/json" -d '{"to":"studio","type":"tv-cmd","cmd":"record-vocal-bars","bars":4,"countInBars":1}'
    ```
    *(The TV flashes a 4-beat countdown `4... 3... 2... 1... SING NOW!`, records exact `bars` synced to BPM, and auto-saves `public/samples/vocals/take-N.wav` + `public/samples/vocals/strudel.json`!)*
 2. Check `public/samples/vocals/strudel.json` to see all recorded takes (`take-1.wav` = `vocal:0`, `take-2.wav` = `vocal:1`, etc.).
@@ -76,17 +85,17 @@ Users can export directly from the Studio HUD or Phone Remote (`/remote.html`):
 ## 4. YuE2-RS-FTW-4.6B Neural Studio Bridge (Optional Local GPU Engine)
 
 When `YuE2-Studio` is running locally (configure `YUE2_API_URL` and `YUE2_ROOT` in `.env.local` if non-default), Vite exposes a local bridge at `/api/yue2/*`:
-- **Check engine status & imported neural stems:** `GET http://localhost:5173/api/yue2/health`
+- **Check engine status & imported neural stems:** `GET ${STUDIO_ORIGIN}/api/yue2/health`
 - **Import a YuE2-rendered WAV/MP3 stem into Strudel:**
   ```bash
-  curl -s -X POST http://localhost:5173/api/yue2/import -H "Content-Type: application/json" -d '{"sourcePath":"/path/to/your-yue2-track.wav","name":"hook-1"}'
+  curl -s -X POST ${STUDIO_ORIGIN}/api/yue2/import -H "Content-Type: application/json" -d '{"sourcePath":"/path/to/your-yue2-track.wav","name":"hook-1"}'
   ```
   This copies the audio into `public/samples/yue2/` and updates `public/samples/yue2/strudel.json` (`s("yue2:0")`, `s("yue2:1")`, ...).
 - **Use in `LIVE_SCENE` (`src/live/scene.ts`):** Add `sampleUrls: ["/samples/yue2/strudel.json"]` and layer or slice it with Strudel drums/bass (`s("yue2:0").loopAt(8).gain(0.85)` or `s("yue2:0").slice(8, "0 2 4 3 5 7 4 6")`) so Three.js reacts to the neural audio's 24-band FFT on the TV.
-- **Direct API proxy:** `/api/yue2/proxy/*` forwards to `YUE2_API_URL` (`http://127.0.0.1:8791/*`) without CORS issues.
+- **Direct API proxy:** `/api/yue2/proxy/*` forwards to `YUE2_API_URL` without CORS issues.
 - **Upgrade 1 — Self-Listening Mix Critique:** `POST /api/yue2/analyze` with `{"filePath":"...","genre":"dubstep","key":"Fm"}` runs `mixlens --ai` (0 VRAM) for automated LUFS/mud/stereo audit.
 - **Upgrade 2 — Hybrid Stem Engine:** `POST /api/yue2/stems` splits any track into `yue2_vox`, `yue2_bass`, `yue2_other` in `public/samples/yue2/strudel.json` so you can layer live Strudel drums over neural vocals (`src/audio/yue2Superstudio.ts`).
-- **Upgrade 3 — Zero-Button Couch Conductor:** `POST /api/couch/transcribe` hits local CPU `faster-whisper` (`COUCH_WHISPER_URL`, default `http://127.0.0.1:8795`, 0 VRAM) and maps speech to beat-quantized intents via `parseCouchConductorCommand()`.
+- **Upgrade 3 — Zero-Button Couch Conductor:** `POST /api/couch/transcribe` hits local CPU `faster-whisper` (port 8795, 0 VRAM) and maps speech to beat-quantized intents via `parseCouchConductorCommand()`.
 - **Upgrade 4 — Hum/Beatbox to Studio Band:** `POST /api/yue2/transcribe` forwards vocal hums to `yue-server`'s SheetSage2 `/transcribe` endpoint (see `docs/YUE2-SUPERSTUDIO-GUIDE.md`).
 - **Upgrade 5 — Agent-Callable Multi-Pass DJ Fusion (`POST /api/yue2/fusion`):** When the user wants a multi-genre fusion track with **authentic, un-diluted drops** (e.g., Acoustic Trap → Tech House → West Coast Hip-Hop → Filthy Dubstep), **never cram all genres into one single YuE2 prompt**. Instead, POST a `DjFusionRecipe` (`slug`, `bpm`, `key`, `movements[]` with 100%-pure genre `style` + `lyrics` + `transitionIn`: `"hpf_snare_roll" | "tape_stop" | "fakeout_drop" | "riser_cut"`, `mashupClimax: true`, `stripDownOutro: true`) to `POST /api/yue2/fusion` (or run `python scripts/dj-fusion.py <recipe.json>`). It synthesizes each movement cleanly, beat-locks to exact BPM, applies studio DJ transitions + EQ-carved multi-genre mashup climax + layer-by-layer solo-vocal strip-down, masters to `-10.5 LUFS`, and auto-imports the result into Strudel (`yue2:N`) with exact section timestamps for `VisualStage` morphs!
 

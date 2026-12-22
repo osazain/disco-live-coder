@@ -5,6 +5,8 @@ import {
   type HexPalette,
   type SceneArchetype,
   type SessionState,
+  type SceneSnapshot,
+  type SessionFrame,
   type SongSection,
   type VisualConfig,
 } from "../types/session";
@@ -80,6 +82,10 @@ function normalizeSections(raw: unknown): SongSection[] {
 
 export function createBlankSessionState(): SessionState {
   return {
+    scenes: ["intro", "verse", "drop", "breakdown"].map(name => ({ name })),
+    queuedScene: null,
+    undoStack: [],
+    redoStack: [],
     sessionId: `session-${Date.now().toString(36)}`,
     songTitle: "Untitled Jam",
     genre: "blank canvas",
@@ -126,7 +132,8 @@ export function mergeVisualConfig(
 
 export function applyLiveCodeResponse(
   state: SessionState,
-  response: GeminiLiveCodeResponse
+  response: GeminiLiveCodeResponse,
+  remember = true
 ): SessionState {
   const isNoop = response.intent.action === "system.noop";
   const cleanedAudio = sanitizeLiveCode(response.strudelCode);
@@ -172,7 +179,7 @@ export function applyLiveCodeResponse(
     response.intent.action === "compose.clear";
 
   return {
-    ...state,
+    ...(remember && !isNoop ? checkpoint(state) : state),
     songTitle: nextTitle,
     genre: nextGenre,
     key: nextKey,
@@ -200,4 +207,57 @@ export function compactSessionPayload(state: SessionState): CompactSessionPayloa
     visualCode: state.visualCode,
     visuals: state.visuals,
   };
+}
+
+// All changes replace immutable values. Frames never contain other history or pending work.
+export function snapshot(state: SessionState): SceneSnapshot {
+  return { ...compactSessionPayload(state), lyrics: state.lyrics, sampleUrls: state.sampleUrls };
+}
+
+function frame(state: SessionState): SessionFrame {
+  return { live: snapshot(state), scenes: state.scenes };
+}
+
+function checkpoint(state: SessionState): SessionState {
+  return { ...state, undoStack: [...state.undoStack.slice(-19), frame(state)], redoStack: [], queuedScene: null };
+}
+
+export function saveScene(state: SessionState, label: string): SessionState {
+  const name = label.trim().toLowerCase();
+  if (!name) return state;
+  const scenes = state.scenes.slice();
+  const index = /^\d+$/.test(name) && scenes[Number(name) - 1]
+    ? Number(name) - 1 : scenes.findIndex(slot => slot.name === name);
+  scenes[index < 0 ? scenes.length : index] = { name: scenes[index]?.name ?? name, snapshot: snapshot(state) };
+  return { ...checkpoint(state), scenes, queuedScene: state.queuedScene };
+}
+
+export function queueScene(state: SessionState, label: string): SessionState {
+  const name = label.trim().toLowerCase();
+  const slot = /^\d+$/.test(name) ? state.scenes[Number(name) - 1] : state.scenes.find(s => s.name === name);
+  return slot?.snapshot ? { ...state, queuedScene: slot } : state;
+}
+
+function restore(state: SessionState, live: SceneSnapshot, lastSummary: string): SessionState {
+  return {
+    ...state, ...live, lastSummary, queuedScene: null,
+    revision: state.revision + Number(state.strudelCode !== live.strudelCode || state.bpm !== live.bpm),
+    visualRevision: state.visualRevision + Number(state.visualCode !== live.visualCode),
+  };
+}
+
+export function commitScene(state: SessionState): SessionState {
+  const slot = state.queuedScene;
+  return slot?.snapshot ? restore(checkpoint(state), slot.snapshot, slot.name) : state;
+}
+
+export function travelHistory(state: SessionState, direction: "undo" | "redo"): SessionState {
+  const undo = direction === "undo";
+  const target = (undo ? state.undoStack : state.redoStack).at(-1);
+  if (!target) return state;
+  return restore({
+    ...state, scenes: target.scenes,
+    undoStack: undo ? state.undoStack.slice(0, -1) : [...state.undoStack, frame(state)],
+    redoStack: undo ? [...state.redoStack, frame(state)] : state.redoStack.slice(0, -1),
+  }, target.live, direction);
 }
