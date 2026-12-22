@@ -1,6 +1,6 @@
 {
   "name": "disco-live-coder",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "description": "Local AI Music Superstudio: talk to any AI coding agent from your couch to live-code Strudel tracks, generate full 48kHz vocal songs locally with YuE2-RS-FTW-4.6B, auto-audit mixes with MixLens AI, split hybrid stems, render procedural 3D Three.js worlds to your Smart TV over WebRTC, and export multi-track MIDI & WAV to any DAW.",
   "license": "MIT",
   "type": "module",

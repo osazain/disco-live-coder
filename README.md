@@ -1,12 +1,12 @@
 <div align="center">
 
-# 🪩 Disco Live Coder `v2.0` — Local AI Music Superstudio
+# 🪩 Disco Live Coder `v2.1` — Local AI Music Superstudio & Invisible DAW
 
-### Talk to *any* AI coding agent from your couch — generate full 48 kHz vocal songs locally on your GPU, live-code Strudel grooves & hybrid stems, auto-audit mixes with AI, and beam audio-reactive 3D Three.js worlds natively to your Smart TV in ~50ms.
+### Talk, hum, beatbox, or jam on Web MIDI from your couch or phone — generate full 48 kHz vocal songs & multi-genre DJ fusions locally on your GPU, switch bar-quantized scenes with 20-level Undo, and beam morphing 3D Three.js worlds + 3D spatial typography natively to your Smart TV in ~50ms.
 
-**100% Local-First · Zero Cloud Fees · Works with Any AI Agent · YuE2-4.6B Neural Engine · Export Multi-Track MIDI & WAV to Any DAW**
+**100% Local-First · Zero Cloud Fees · Works with Any AI Agent · YuE2-4.6B Neural Engine · Multi-Pass DJ Fusion · Phone Hum/Beatbox · Google GemJam Music Skills**
 
-[![Release v2.0.0](https://img.shields.io/badge/Release-v2.0.0%20Superstudio-ff3b9a.svg)](https://github.com/osazain/disco-live-coder/releases)
+[![Release v2.1.0](https://img.shields.io/badge/Release-v2.1.0%20Superstudio-ff3b9a.svg)](https://github.com/osazain/disco-live-coder/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-34d399.svg)](LICENSE)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.8-3178C6.svg)](https://www.typescriptlang.org/)
 [![Strudel](https://img.shields.io/badge/Audio-Strudel%20WebAudio-fbbf24.svg)](https://strudel.cc/)
@@ -79,6 +79,9 @@ Every visual below is rendered in **real-time WebGL2 Three.js** (`ACESFilmicTone
 | **Live Vocal & Stem Remixing** | None | **Upgrade 2 — Zero-VRAM Hybrid Stem Engine** (`yue2_vox`, `yue2_bass`, `yue2_other` in Strudel) |
 | **Hands-Free Couch Control** | Push-to-talk web mic | **Upgrade 3 — Local CPU `faster-whisper` Couch Conductor** (`0 VRAM`, beat-quantized intents) + Phone Remote |
 | **Hum / Beatbox to Band** | None | **Upgrade 4 — SheetSage2 Audio-to-ABC Transcriber** bridge (`/api/yue2/transcribe`) |
+| **Multi-Genre Neural Fusion** | None | **Upgrade 5 — Agent-Callable Multi-Pass DJ Fusion (`POST /api/yue2/fusion`)**: Beat-locked + Krumhansl-Schmuckler harmonic key-locked pure-genre passes with real DJ transitions (HPF snare roll, tape-stop, silence fake-out), EQ-carved mashup climax & solo-vocal strip-down |
+| **Invisible DAW & Phone Perform** | None | **Upgrade 6 — Bar-Quantized Scenes + 20-Level Undo + `<2ms` Offline Command Router** + **YIN Quiet-Hum (`H`) & Spectral-Flux Beatbox (`B`) + Web MIDI (`M`)** — works on **Desktop & any iOS/Android phone (`/remote.html`) over plain LAN HTTP or HTTPS** |
+| **Musical Theory Intelligence** | Prompt-only | **Vendored Google Creative Lab `gemjam` Music Skills (`.agents/skills/`, Apache 2.0)**: `symbolic-midi-and-theory` + `audio-harmonic-analysis` built in for every AI agent |
 | **3D Visuals & TV Output** | Browser tab | **Morphing Three.js 3D Worlds + Bidirectional 3D Spatial Typography** (`UnrealBloomPass`, 24-band FFT) + **Offline 1080p30 3D Cinema Renderer (`/cinema.html`)** + **Smart TVs (`/tv.html` + Samsung Tizen `.wgt`)** |
 | **DAW Export** | None | **1-Click Multi-Track `.mid` (SMF Format 1, 480 PPQ)** + **Master `.wav`** + **`.strudel.js`** |
 | **Cloud Cost / Privacy** | Cloud API | **100% Local · Zero Cloud Fees · Zero Data Leaves Your LAN** |
