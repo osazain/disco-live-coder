@@ -7,7 +7,7 @@
 **100% Local-First · Zero Cloud Fees · Works with Any AI Agent · YuE2-4.6B Neural Engine · Multi-Pass DJ Fusion · Phone Hum/Beatbox · Google GemJam Music Skills**
 
 [![Release v2.1.0](https://img.shields.io/badge/Release-v2.1.0%20Superstudio-ff3b9a.svg)](https://github.com/osazain/disco-live-coder/releases)
-[![License: MIT](https://img.shields.io/badge/License-MIT-34d399.svg)](LICENSE)
+[![License: AGPL-3.0](https://img.shields.io/badge/License-AGPL--3.0--or--later-34d399.svg)](LICENSE)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.8-3178C6.svg)](https://www.typescriptlang.org/)
 [![Strudel](https://img.shields.io/badge/Audio-Strudel%20WebAudio-fbbf24.svg)](https://strudel.cc/)
 [![YuE2 4.6B](https://img.shields.io/badge/Neural%20Songs-YuE2--RS--FTW--4.6B-a855f7.svg)](docs/YUE2-SUPERSTUDIO-GUIDE.md)
@@ -190,4 +190,4 @@ npm run build       # Production bundle
 
 If you build something wild with this on your TV or GPU, drop a ⭐ star on the repo and share a clip! PRs for new TV clients (LG WebOS, Apple TV, Android TV), 3D world shaders, and local audio model bridges are always welcome.
 
-MIT License © 2026 [Osamah Zain (`osazain`)](https://github.com/osazain)
+GNU AGPL-3.0-or-later License © 2026 [Osamah Zain (`osazain`)](https://github.com/osazain) — built with [Strudel](https://strudel.cc/) (`AGPL-3.0-or-later`). See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for third-party component attributions.
